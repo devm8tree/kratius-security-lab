@@ -113,6 +113,11 @@ function pushAIMessage(text, kind = "ai") {
   div.textContent = text;
   feed.appendChild(div);
   feed.scrollTop = feed.scrollHeight;
+  const mentorPanel = document.getElementById("panel-mentor");
+  if (mentorPanel && !mentorPanel.classList.contains("mobile-view-active") && window.innerWidth <= 960) {
+    const dot = document.getElementById("mentor-unread-dot");
+    if (dot) dot.style.display = "block";
+  }
   scheduleSmartAssistCheck();
 }
 
@@ -522,6 +527,8 @@ function renderHUDHeader() {
   document.getElementById("challenge-method-box").textContent = m.challengePrompt;
 
   renderLaptopWidget();
+  if (typeof renderSkillsAndBadges === "function") renderSkillsAndBadges();
+  if (typeof loadCurrentClassNote === "function") loadCurrentClassNote();
 }
 
 function renderMissionNav() {
@@ -569,7 +576,7 @@ function renderMissionNav() {
         pushAIMessage(`Class #${m.code} is locked 🔒! Finish Class #${cur} first.`);
         return;
       }
-      document.getElementById("collapsible-rail-body").classList.remove("mobile-open");
+      setMobileScreen("workbench");
       await selectMission(m.num, true);
     });
     frag.appendChild(btn);
@@ -1555,6 +1562,7 @@ document.getElementById("flag-form").addEventListener("submit", async (e) => {
   await apiGetState();
 
   if (result.ok) {
+    playUiChime("win");
     document.getElementById("flag-input").value = "";
     hideAssistOffer();
     renderHUDHeader();
@@ -1604,11 +1612,388 @@ document.getElementById("reset-btn").addEventListener("click", async () => {
   }
 });
 
-const mobileDrawerBtn = document.getElementById("mobile-classes-toggle");
-if (mobileDrawerBtn) {
-  mobileDrawerBtn.addEventListener("click", () => {
-    document.getElementById("collapsible-rail-body").classList.toggle("mobile-open");
+/* =========================================================================
+   NEW FEATURES: ALL-DEVICE MOBILE NAV, TOOLKIT, SKILLS, NOTES, DRILL & PWA
+   ========================================================================= */
+const NOTES_KEY = "kratius_analyst_notes_v6";
+const THEME_KEY = "kratius_theme_v6";
+const STREAK_KEY = "kratius_streak_v6";
+
+// 1. Subtle WebAudio Chimes (Zero external dependency)
+function playUiChime(kind = "step") {
+  if (!voiceOn) return;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const notes = kind === "win" ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.06, ctx.currentTime + idx * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.09 + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.09);
+      osc.stop(ctx.currentTime + idx * 0.09 + 0.24);
+    });
+  } catch (_) {}
+}
+
+// 2. Cross-Platform Mobile Bottom Navigation
+function setMobileScreen(target) {
+  const classesP = document.getElementById("panel-classes");
+  const workP = document.getElementById("panel-workbench");
+  const mentorP = document.getElementById("panel-mentor");
+
+  [classesP, workP, mentorP].forEach((p) => p && p.classList.remove("mobile-view-active"));
+  document.querySelectorAll(".mob-nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.mob === target));
+
+  if (target === "classes") {
+    classesP.classList.add("mobile-view-active");
+  } else if (target === "mentor") {
+    mentorP.classList.add("mobile-view-active");
+    const dot = document.getElementById("mentor-unread-dot");
+    if (dot) dot.style.display = "none";
+  } else {
+    workP.classList.add("mobile-view-active");
+    if (target === "toolkit") activateStageTab("toolkit");
+    else if (target === "skills") {
+      renderSkillsAndBadges();
+      activateStageTab("skills");
+    }
+  }
+}
+
+document.querySelectorAll(".mob-nav-btn").forEach((btn) => {
+  btn.addEventListener("click", () => setMobileScreen(btn.dataset.mob));
+});
+
+// 3. Touch Single-Symbol Keys for Mobile Terminal Typing (Still 100% Type-By-Hand!)
+document.querySelectorAll(".sym-key").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const inp = document.getElementById("term-input");
+    if (!inp) return;
+    const start = inp.selectionStart ?? inp.value.length;
+    const end = inp.selectionEnd ?? inp.value.length;
+    const ch = btn.dataset.ch;
+    inp.value = inp.value.slice(0, start) + ch + inp.value.slice(end);
+    inp.focus();
+    inp.setSelectionRange(start + 1, start + 1);
   });
+});
+
+// 4. Theme Switcher (Cyber Midnight vs High-Contrast Daylight)
+function initTheme() {
+  const saved = localStorage.getItem(THEME_KEY) || "dark";
+  document.body.classList.toggle("theme-light", saved === "light");
+  const btn = document.getElementById("theme-toggle-btn");
+  if (btn) btn.textContent = saved === "light" ? "☀️" : "🌙";
+}
+document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+  const isLight = document.body.classList.toggle("theme-light");
+  localStorage.setItem(THEME_KEY, isLight ? "light" : "dark");
+  document.getElementById("theme-toggle-btn").textContent = isLight ? "☀️" : "🌙";
+});
+
+// 5. Daily Study Streak Counter
+function updateDailyStreak() {
+  const today = new Date().toISOString().slice(0, 10);
+  let st = { days: 1, last: today };
+  try {
+    const raw = localStorage.getItem(STREAK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.last === today) {
+        st = parsed;
+      } else {
+        const prevDate = new Date(parsed.last + "T00:00:00Z");
+        const curDate = new Date(today + "T00:00:00Z");
+        const diffDays = Math.round((curDate - prevDate) / 86400000);
+        st = { days: diffDays === 1 ? (parsed.days || 1) + 1 : 1, last: today };
+      }
+    }
+  } catch (_) {}
+  localStorage.setItem(STREAK_KEY, JSON.stringify(st));
+  const badge = document.getElementById("streak-badge");
+  if (badge) badge.textContent = `🔥 ${st.days}d`;
+}
+
+// 6. Built-In Cyber Analyst Toolkit (Multi-Converter + chmod Calculator)
+document.querySelectorAll(".tk-op").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const raw = document.getElementById("tk-input").value.trim();
+    const out = document.getElementById("tk-output");
+    const op = btn.dataset.op;
+    if (!raw) {
+      out.textContent = "Enter a string above first!";
+      return;
+    }
+    try {
+      if (op === "b64dec") out.textContent = decodeURIComponent(escape(atob(raw)));
+      else if (op === "b64enc") out.textContent = btoa(unescape(encodeURIComponent(raw)));
+      else if (op === "urldec") out.textContent = decodeURIComponent(raw);
+      else if (op === "urlenc") out.textContent = Array.from(raw).map((c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).join("");
+      else if (op === "hexdec") {
+        const clean = raw.replace(/[^0-9a-fA-F]/g, "");
+        let str = "";
+        for (let i = 0; i < clean.length; i += 2) str += String.fromCharCode(parseInt(clean.substr(i, 2), 16));
+        out.textContent = str;
+      } else if (op === "hexenc") {
+        out.textContent = Array.from(raw).map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join(" ");
+      } else if (op === "jwt") {
+        const parts = raw.split(".");
+        if (parts.length < 2) throw new Error("Not a 3-part JWT (header.payload.sig)");
+        const decPart = (s) => JSON.stringify(JSON.parse(atob(s.replace(/-/g, "+").replace(/_/g, "/"))), null, 2);
+        out.textContent = `Header:\n${decPart(parts[0])}\n\nPayload:\n${decPart(parts[1])}\n\nSignature: ${parts[2] || "(none — UNSAFE!)"}`;
+      } else if (op === "sha256") {
+        const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+        out.textContent = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+    } catch (err) {
+      out.textContent = `Conversion Error: ${err.message}`;
+    }
+  });
+});
+
+function updateChmodCalc() {
+  const sums = [0, 0, 0];
+  document.querySelectorAll(".chmod-cb").forEach((cb) => {
+    if (cb.checked) sums[Number(cb.dataset.who)] += Number(cb.dataset.val);
+  });
+  const sym = sums
+    .map((n) => `${n & 4 ? "r" : "-"}${n & 2 ? "w" : "-"}${n & 1 ? "x" : "-"}`)
+    .join("");
+  const code = sums.join("");
+  let note = "(Custom Mode)";
+  if (code === "600") note = "(Private SSH Key Safe ✓)";
+  else if (code === "644") note = "(Standard Public Web File)";
+  else if (code === "755") note = "(Executable Script / Folder)";
+  else if (code === "777") note = "(DANGER: World-Writable!)";
+  const el = document.getElementById("chmod-result");
+  if (el) el.textContent = `chmod ${code}  →  -${sym} ${note}`;
+}
+document.querySelectorAll(".chmod-cb").forEach((cb) => cb.addEventListener("change", updateChmodCalc));
+
+// 7. 6-Domain Skill Progress Bars, 10 Medals & Certificate Renderer
+function renderSkillsAndBadges() {
+  const solvedMap = serverState.solved || {};
+  const solvedNums = Object.keys(solvedMap).filter((k) => solvedMap[k]).map(Number);
+  const solvedTotal = solvedNums.length;
+
+  const domains = [
+    { name: "HTTP & Proxy Analysis", range: [1, 60] },
+    { name: "Linux CLI & Hardening", range: [61, 100] },
+    { name: "Access Control & IDOR", range: [101, 140] },
+    { name: "API, SQL & JWT Defense", range: [141, 200] },
+    { name: "Zero-Trust & Identity", range: [201, 260] },
+    { name: "SOC Forensics & Grandmaster", range: [261, 300] }
+  ];
+
+  const wrap = document.getElementById("skill-bars-wrap");
+  if (wrap) {
+    wrap.innerHTML = domains
+      .map((d) => {
+        const total = d.range[1] - d.range[0] + 1;
+        const done = solvedNums.filter((n) => n >= d.range[0] && n <= d.range[1]).length;
+        const pct = Math.round((done / total) * 100);
+        return `
+          <div>
+            <div class="skill-row-head"><span>${d.name}</span><span>${done}/${total} (${pct}%)</span></div>
+            <div class="skill-track"><div class="skill-fill" style="width:${pct}%"></div></div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  const medals = [
+    { icon: "⚡", title: "First Solve", ok: solvedTotal >= 1 },
+    { icon: "🧠", title: "5 Classes Clear", ok: solvedTotal >= 5 },
+    { icon: "🦊", title: "Burp Specialist", ok: solvedNums.some((n) => n % 6 === 2 || n % 6 === 4) },
+    { icon: "💻", title: "Kali Operator", ok: solvedNums.some((n) => n >= 5) },
+    { icon: "💎", title: "150+ XP Bank", ok: (serverState.xp || 0) >= 150 },
+    { icon: "🏁", title: "Track 1 Complete", ok: solvedTotal >= 20 },
+    { icon: "🛡", title: "50 Milestone", ok: solvedTotal >= 50 },
+    { icon: "🎓", title: "Beginner Grad", ok: solvedTotal >= 100 },
+    { icon: "🚀", title: "Mid Tier Grad", ok: solvedTotal >= 200 },
+    { icon: "👑", title: "Grandmaster 300", ok: solvedTotal >= 300 }
+  ];
+
+  const bGrid = document.getElementById("badges-grid");
+  if (bGrid) {
+    bGrid.innerHTML = medals
+      .map((m) => `<div class="medal-card ${m.ok ? "earned" : ""}"><strong>${m.icon} ${m.title}</strong><div>${m.ok ? "Unlocked ✓" : "Locked"}</div></div>`)
+      .join("");
+  }
+
+  const rank =
+    solvedTotal >= 200
+      ? "👑 Master Security Architect"
+      : solvedTotal >= 100
+      ? "🚀 Intermediate Security Analyst"
+      : solvedTotal >= 20
+      ? "🛡 Junior Defender"
+      : "★ Cyber Apprentice";
+  const rEl = document.getElementById("cert-rank-title");
+  const sEl = document.getElementById("cert-stats-line");
+  const tEl = document.getElementById("cert-tracks-line");
+  if (rEl) rEl.textContent = rank;
+  if (sEl) sEl.textContent = `${solvedTotal} / 300 Classes Verified • ${serverState.xp || 0} XP`;
+  const tracksCleared = Math.floor(solvedTotal / 20);
+  if (tEl) {
+    tEl.textContent = tracksCleared > 0
+      ? `Official Seal: ${tracksCleared} Full Training Track(s) Completed`
+      : "Complete 20 Classes to unlock your Track 1 Seal!";
+  }
+}
+
+document.getElementById("print-cert-btn").addEventListener("click", () => {
+  renderSkillsAndBadges();
+  window.print();
+});
+
+// 8. Per-Class Personal Analyst Notebook + Markdown Export
+function getAllNotes() {
+  try {
+    return JSON.parse(localStorage.getItem(NOTES_KEY) || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+function loadCurrentClassNote() {
+  const m = getMission();
+  const notes = getAllNotes();
+  const h = document.getElementById("notes-heading");
+  const inp = document.getElementById("class-note-input");
+  if (h) h.textContent = `📝 Field Notes — ${m.title}`;
+  if (inp) inp.value = notes[m.code] || "";
+}
+document.getElementById("save-note-btn").addEventListener("click", () => {
+  const m = getMission();
+  const notes = getAllNotes();
+  notes[m.code] = document.getElementById("class-note-input").value;
+  localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+  pushAIMessage(`💾 Saved your field note for Class #${m.code}!`, "event");
+});
+document.getElementById("export-notes-btn").addEventListener("click", () => {
+  const notes = getAllNotes();
+  const keys = Object.keys(notes).filter((k) => notes[k].trim()).sort();
+  if (!keys.length) {
+    pushAIMessage("Write and save at least one class note before exporting!", "warn");
+    return;
+  }
+  const md = `# Kratius Security Lab — Personal Study Notes\n\n` +
+    keys.map((code) => `## Class #${code}\n${notes[code]}\n`).join("\n");
+  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "kratius-study-notes.md";
+  a.click();
+});
+
+// 9. Brain-Powered +15 XP Security Flash Drill (Legitimate way to earn XP back when at 0 XP!)
+const FLASH_DRILLS = [
+  {
+    q: "Why should a private SSH key on Linux use 'chmod 600' instead of 'chmod 644'?",
+    opts: ["644 deletes the file on reboot", "600 restricts read/write strictly to the file owner so other local accounts cannot read the key", "600 compresses the key"],
+    ans: 1
+  },
+  {
+    q: "What is the main security difference between Base64 encoding and AES-GCM encryption?",
+    opts: ["Base64 uses a public alphabet with zero secret key—anyone can decode it instantly", "Base64 is stronger than AES", "Base64 hashes passwords"],
+    ans: 0
+  },
+  {
+    q: "Why must login forms submit credentials via HTTP POST instead of HTTP GET?",
+    opts: ["GET requests cannot use HTTPS", "GET places parameters in the URL query string, leaking secrets into browser history and server access logs", "POST automatically hashes SQL"],
+    ans: 1
+  },
+  {
+    q: "Which Set-Cookie flag blocks malicious client-side JavaScript from reading session cookies via document.cookie?",
+    opts: ["HttpOnly", "Cache-Control", "Access-Control-Allow-Origin"],
+    ans: 0
+  },
+  {
+    q: "How do Prepared Statements ('?') stop SQL Injection?",
+    opts: ["They delete the word SELECT", "They compile the SQL structure before binding user input strictly as non-executable literal data", "They hide errors in Base64"],
+    ans: 1
+  },
+  {
+    q: "What causes an Insecure Direct Object Reference (IDOR) bug?",
+    opts: ["Fetching a database record by user-supplied ID without checking that the logged-in session owns that record", "Using dark mode CSS", "Enabling HSTS"],
+    ans: 0
+  }
+];
+let drillIndex = 0;
+
+document.getElementById("open-drill-btn").addEventListener("click", () => {
+  const item = FLASH_DRILLS[drillIndex % FLASH_DRILLS.length];
+  drillIndex++;
+  document.getElementById("drill-question").textContent = item.q;
+  const fb = document.getElementById("drill-feedback");
+  fb.style.display = "none";
+  const box = document.getElementById("drill-choices");
+  box.innerHTML = "";
+  item.opts.forEach((optText, idx) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "choice-btn";
+    b.textContent = optText;
+    b.addEventListener("click", async () => {
+      fb.style.display = "block";
+      if (idx === item.ans) {
+        b.classList.add("correct");
+        box.querySelectorAll("button").forEach((x) => (x.disabled = true));
+        if (isStaticHosted) {
+          const sdb = loadStaticDb();
+          sdb.xp += 15;
+          saveStaticDb(sdb);
+        } else {
+          await fetch("/api/bonus-drill", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ passed: true })
+          });
+        }
+        await apiGetState();
+        renderHUDHeader();
+        playUiChime("step");
+        fb.textContent = "Spot on! +15 XP earned and added to your balance!";
+        pushAIMessage("⚡ +15 XP earned from Security Brain Drill!", "event");
+      } else {
+        b.classList.add("wrong");
+        fb.textContent = "Not quite—think carefully about the core security boundary and try another choice!";
+      }
+    });
+    box.appendChild(b);
+  });
+  document.getElementById("drill-modal").classList.add("show");
+});
+
+document.getElementById("close-drill-btn").addEventListener("click", () => {
+  document.getElementById("drill-modal").classList.remove("show");
+});
+
+// 10. PWA Service Worker & Install App Button (Android, iOS, Windows, macOS)
+let deferredPwaPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPwaPrompt = e;
+  const btn = document.getElementById("install-pwa-btn");
+  if (btn) btn.style.display = "inline-block";
+});
+document.getElementById("install-pwa-btn").addEventListener("click", async () => {
+  if (!deferredPwaPrompt) return;
+  deferredPwaPrompt.prompt();
+  await deferredPwaPrompt.userChoice;
+  deferredPwaPrompt = null;
+  document.getElementById("install-pwa-btn").style.display = "none";
+});
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
 setInterval(async () => {
@@ -1620,6 +2005,8 @@ setInterval(async () => {
 }, 5000);
 
 async function boot() {
+  initTheme();
+  updateDailyStreak();
   initNeuralVoiceStatus();
   await apiGetState();
   document.getElementById("term-output").innerHTML = "";
@@ -1628,10 +2015,13 @@ async function boot() {
   renderHUDHeader();
   renderHandsOnToolPane();
   renderSimulator();
+  updateChmodCalc();
+  renderSkillsAndBadges();
+  loadCurrentClassNote();
   const cur = getMission();
   setSubtitle(`Class #${cur.code} (${MECHANIC_LABELS[cur.mechanic]}): Solve the puzzle first, then complete ${cur.challengeMode}!`, false);
   pushAIMessage(
-    "Welcome! Tools rotate across Burp Suite Repeater and Linux commands (grep, chmod, ss, curl)—commands must be typed by hand. Every hint costs 20 XP, and when your XP hits 0, hints lock until you earn more XP!",
+    "Welcome! Explore the new 🛠 Toolkit, 🏆 Skills & Certificates, 📝 Notes, and ⚡ +15 XP Brain Drill—fully optimized for phones, tablets, and desktops!",
     "ai"
   );
 }

@@ -209,7 +209,15 @@ const MIME_TYPES = {
   ".mp3": "audio/mpeg"
 };
 
-const PUBLIC_FILES = new Set(["index.html", "styles.css", "curriculum.js", "app.js"]);
+const PUBLIC_FILES = new Set([
+  "index.html",
+  "styles.css",
+  "curriculum.js",
+  "app.js",
+  "manifest.json",
+  "sw.js",
+  "icon.svg"
+]);
 function isAllowedStaticPath(relPath) {
   if (PUBLIC_FILES.has(relPath)) return true;
   if (/^audio\/[a-z0-9_-]+\.mp3$/i.test(relPath)) return true;
@@ -276,6 +284,17 @@ const server = http.createServer(async (req, res) => {
       xp: db.xp,
       hint: `First complete the Step 1 & Step 2 puzzle checks in Tab 1. Then for Step 3: ${spec.hintText}`
     });
+  }
+
+  // 2b. Brain-Powered Bonus XP Flash Drill (+15 XP when answered accurately)
+  if (pathname === "/api/bonus-drill" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    if (body.passed === true) {
+      db.xp += 15;
+      saveServerState();
+      return sendJson(res, 200, { ok: true, xp: db.xp });
+    }
+    return sendJson(res, 200, { ok: false, xp: db.xp });
   }
 
   // 3. Validate Typed Kali Command or Burp Repeater Packet (Step 3 Hands-On Verification!)
