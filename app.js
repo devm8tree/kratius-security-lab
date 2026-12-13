@@ -16,58 +16,37 @@ let serverState = {
 
 let uiFilter = { tier: "all", track: "all", search: "" };
 let voiceOn = true;
-let selectedFemaleVoice = null;
+let activeNeuralAudio = null;
 let demoRunning = false;
 let idleAssistTimer = null;
 let declinedAssistForClass = {};
 let lastSeenSignalTs = 0;
 
-/* NATURAL FEMALE VOICE SELECTOR */
-const MALE_VOICE_NAMES = /\b(david|mark|guy|george|ryan|daniel|james|richard|sean|liam|christopher|eric|roger|steffan|andrew|brian|thomas|fred|alex)\b/i;
-const PREFERRED_FEMALE_ORDER = [
-  /aria.*natural/i,
-  /jenny.*natural/i,
-  /sonia.*natural/i,
-  /ava.*natural/i,
-  /emma.*natural/i,
-  /libby.*natural/i,
-  /natasha.*natural/i,
-  /clara.*natural/i,
-  /michelle.*natural/i,
-  /natural|neural|online/i,
-  /google uk english female/i,
-  /google us english/i,
-  /samantha|karen|moira|tessa|serena|allison|ava/i,
-  /zira|hazel|susan|linda|heather/i,
-  /female/i
-];
+/* STUDIO NEURAL AI VOICE ENGINE (Ava HD Neural MP3s — Zero Robot SAPI, Zero Mid-Sentence Cutoffs!) */
+const NEURAL_CLIP_TEXT = {
+  demo_1: "Watch my cursor step by step on Class 1. Every class uses a fresh security puzzle and hands-on tool, so you build real analytical instincts.",
+  demo_2: "First, inspect the captured HTTP traffic on the left, and select the API status packet carrying the X-Audit header.",
+  demo_3: "Click Decode Header. Notice it translates into plain text immediately—because Base64 is public formatting, never encryption!",
+  demo_4: "Now switch to Tab 2 and type the header probe command by hand. Copy and paste are disabled so you master the syntax yourself.",
+  demo_5: "There is your live flag! Submit it below to unlock Class 2, where you will switch to Burp Suite Repeater.",
+  assist_guide: "Let's walk through this together. Focus on the highlighted security control in Tab 1 first, understand why it blocks unsafe input, and then complete your hands-on verification in Tab 2."
+};
 
-function refreshFemaleVoice() {
-  if (!("speechSynthesis" in window)) return;
-  const all = window.speechSynthesis.getVoices() || [];
-  if (!all.length) return;
-  const enVoices = all.filter((v) => /^en/i.test(v.lang) && !MALE_VOICE_NAMES.test(v.name));
-  const pool = enVoices.length ? enVoices : all.filter((v) => !MALE_VOICE_NAMES.test(v.name));
-
-  let best = null;
-  for (const pattern of PREFERRED_FEMALE_ORDER) {
-    const match = pool.find((v) => pattern.test(v.name));
-    if (match) {
-      best = match;
-      break;
-    }
+function stopNeuralAudio() {
+  if (activeNeuralAudio) {
+    try {
+      activeNeuralAudio.pause();
+      activeNeuralAudio.currentTime = 0;
+    } catch (_) {}
+    activeNeuralAudio = null;
   }
-  selectedFemaleVoice = best || pool[0] || null;
-  if (selectedFemaleVoice) {
-    const cleanName = selectedFemaleVoice.name.replace(/Microsoft |Desktop |Online |\(Natural\)| - English.*/gi, "").trim();
-    document.getElementById("ai-state-label").textContent = `Mentor Voice: ${cleanName || "Female"}`;
-  }
+  const orb = document.getElementById("ai-orb");
+  if (orb) orb.classList.remove("speaking");
 }
 
-if ("speechSynthesis" in window) {
-  refreshFemaleVoice();
-  window.speechSynthesis.onvoiceschanged = refreshFemaleVoice;
-  setTimeout(refreshFemaleVoice, 900);
+function initNeuralVoiceStatus() {
+  const lbl = document.getElementById("ai-state-label");
+  if (lbl) lbl.textContent = "Voice: Ava Neural HD";
 }
 
 function setSubtitle(text, highlight = false) {
@@ -76,43 +55,41 @@ function setSubtitle(text, highlight = false) {
   bar.classList.toggle("active-demo", highlight);
 }
 
-// Speaks ONLY on intentional mentor actions (Walkthrough, Solve Cheer, or "Explain Class" button)
-function speakNaturalFemale(text, forceSpeak = false) {
-  setSubtitle(text, forceSpeak || demoRunning);
-  return new Promise((resolve) => {
-    refreshFemaleVoice();
-    const canSpeak = (voiceOn || forceSpeak) && "speechSynthesis" in window;
-    const estWait = Math.max(2500, Math.min(5400, text.length * 44));
+// Plays pre-rendered studio Neural AI MP3 smoothly from start to finish with zero cutoffs
+function playNeuralClip(clipKey, subtitleOverride, forceSpeak = false) {
+  const caption = subtitleOverride || NEURAL_CLIP_TEXT[clipKey] || "";
+  if (caption) setSubtitle(caption, forceSpeak || demoRunning);
 
-    if (!canSpeak) {
-      setTimeout(resolve, estWait);
+  return new Promise((resolve) => {
+    stopNeuralAudio();
+    if (!voiceOn && !forceSpeak) {
+      setTimeout(resolve, 1800);
       return;
     }
 
-    try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      if (selectedFemaleVoice) utter.voice = selectedFemaleVoice;
-      utter.rate = 0.95;
-      utter.pitch = 1.05;
+    const audio = new Audio(`audio/${clipKey}.mp3`);
+    audio.preload = "auto";
+    activeNeuralAudio = audio;
+    const orb = document.getElementById("ai-orb");
+    if (orb) orb.classList.add("speaking");
 
-      const orb = document.getElementById("ai-orb");
-      orb.classList.add("speaking");
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (orb) orb.classList.remove("speaking");
+      if (activeNeuralAudio === audio) activeNeuralAudio = null;
+      resolve();
+    };
 
-      let finished = false;
-      const done = () => {
-        if (finished) return;
-        finished = true;
-        orb.classList.remove("speaking");
-        resolve();
-      };
+    audio.addEventListener("ended", () => setTimeout(finish, 260), { once: true });
+    audio.addEventListener("error", () => setTimeout(finish, 2400), { once: true });
+    // Generous 35s safety guard only in case tab suspends audio; never cuts off normal speech!
+    setTimeout(finish, 35000);
 
-      utter.onend = () => setTimeout(done, 320);
-      utter.onerror = () => setTimeout(done, estWait);
-      setTimeout(done, estWait + 1100);
-      window.speechSynthesis.speak(utter);
-    } catch (_) {
-      setTimeout(resolve, estWait);
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => setTimeout(finish, 2400));
     }
   });
 }
@@ -1317,11 +1294,12 @@ document.getElementById("burp-send-btn").addEventListener("click", async () => {
   renderMissionNav();
 });
 
-/* EXPLAIN CLASS BUTTON */
+/* EXPLAIN CLASS BUTTON (Plays crisp Ava Neural HD briefing for this class's mechanic!) */
 document.getElementById("speak-guide-btn").addEventListener("click", () => {
   const m = getMission();
-  speakNaturalFemale(
-    `Welcome to Class ${m.num}, ${m.shortTitle}. First solve the ${MECHANIC_LABELS[m.mechanic]} puzzle in Tab 1. Then open Tab 2 for ${m.challengeMode}.`,
+  playNeuralClip(
+    `mech_${m.mechanic}`,
+    `Class #${m.code} (${MECHANIC_LABELS[m.mechanic]}): Solve the Tab 1 puzzle first, then switch to Tab 2 for ${m.challengeMode}!`,
     true
   );
 });
@@ -1380,19 +1358,16 @@ async function runHumanGuidedAssist(isClassOneFullDemo = false) {
     renderSimulator();
 
     if (isClassOneFullDemo && m.num === 1) {
-      await speakNaturalFemale(
-        "Watch my mouse move step by step on Class 1. Notice how we type commands out by hand—and after Class 1, every new class switches tools between Burp Repeater and Kali Linux commands!",
-        true
-      );
+      await playNeuralClip("demo_1", NEURAL_CLIP_TEXT.demo_1, true);
 
-      await speakNaturalFemale("First, I inspect the traffic and select the API status packet carrying X-Audit-001.", true);
+      await playNeuralClip("demo_2", NEURAL_CLIP_TEXT.demo_2, true);
       await humanClick(document.getElementById("demo-step1-target"));
       await humanClick(document.getElementById("hh-decode"));
 
-      await speakNaturalFemale("Base64 decodes right away because it is public transport formatting, not encryption!", true);
+      await playNeuralClip("demo_3", NEURAL_CLIP_TEXT.demo_3, true);
       await humanClick(document.getElementById("hh-right-ans"));
 
-      await speakNaturalFemale("Now we open Tab 2 and type our header probe command out letter by letter.", true);
+      await playNeuralClip("demo_4", NEURAL_CLIP_TEXT.demo_4, true);
       await humanClick(document.getElementById("tab-btn-terminal"));
       const cmdStr = `curl -I ${window.location.origin}/api/challenge/1`;
       await humanTypeInto(document.getElementById("term-input"), cmdStr, 65);
@@ -1401,16 +1376,14 @@ async function runHumanGuidedAssist(isClassOneFullDemo = false) {
       const liveFlag = await submitKaliCommand(cmdStr);
 
       if (liveFlag) {
-        await speakNaturalFemale(
-          "There is our live flag! On Class 2, you will switch to Burp Suite Repeater with zero curl—let's unlock it!",
-          true
-        );
+        await playNeuralClip("demo_5", NEURAL_CLIP_TEXT.demo_5, true);
         await humanTypeInto(document.getElementById("flag-input"), liveFlag, 75);
         await humanClick(document.getElementById("verify-flag-btn"));
       }
     } else {
-      await speakNaturalFemale(
-        `Let's look at Class ${m.num} together. Focus on the ${MECHANIC_LABELS[m.mechanic]} check first, then switch to Tab 2 for ${m.challengeMode}!`,
+      await playNeuralClip(
+        "assist_guide",
+        `Focus on the ${MECHANIC_LABELS[m.mechanic]} check in Tab 1 first, then switch to Tab 2 for ${m.challengeMode}!`,
         true
       );
       const firstControl = document.querySelector("#tab-sim .pkt-row, #tab-sim .sim-select, #tab-sim .sim-input, #tab-sim .choice-btn");
@@ -1453,7 +1426,8 @@ function triggerCelebration(mission) {
 
   const modal = document.getElementById("celebration-modal");
   modal.classList.add("show");
-  speakNaturalFemale(`Fantastic job! ${pack.praise}`);
+  const winClipIdx = ((mission.num - 1) % 8) + 1;
+  playNeuralClip(`win_${winClipIdx}`, pack.praise);
 
   nextBtn.onclick = async () => {
     modal.classList.remove("show");
@@ -1538,7 +1512,7 @@ document.querySelectorAll(".stage-tab").forEach((tab) => {
 document.getElementById("voice-toggle").addEventListener("click", () => {
   voiceOn = !voiceOn;
   document.getElementById("voice-toggle").textContent = voiceOn ? "🔊" : "🔇";
-  if (!voiceOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (!voiceOn) stopNeuralAudio();
 });
 
 document.getElementById("flag-form").addEventListener("submit", async (e) => {
@@ -1646,7 +1620,7 @@ setInterval(async () => {
 }, 5000);
 
 async function boot() {
-  refreshFemaleVoice();
+  initNeuralVoiceStatus();
   await apiGetState();
   document.getElementById("term-output").innerHTML = "";
   writeTerm("Kratius Kali CLI ready — Type commands by hand (copy & paste disabled!).");

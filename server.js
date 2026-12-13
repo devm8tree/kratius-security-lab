@@ -205,10 +205,16 @@ const MIME_TYPES = {
   ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
-  ".png": "image/png"
+  ".png": "image/png",
+  ".mp3": "audio/mpeg"
 };
 
 const PUBLIC_FILES = new Set(["index.html", "styles.css", "curriculum.js", "app.js"]);
+function isAllowedStaticPath(relPath) {
+  if (PUBLIC_FILES.has(relPath)) return true;
+  if (/^audio\/[a-z0-9_-]+\.mp3$/i.test(relPath)) return true;
+  return false;
+}
 
 const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
@@ -463,9 +469,9 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, unlockAll: db.unlockAll });
   }
 
-  // 9. Strict Static Allowlist
+  // 9. Strict Static Allowlist (UI files + studio neural audio/*.mp3 only)
   const relPath = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
-  if (!PUBLIC_FILES.has(relPath)) {
+  if (!isAllowedStaticPath(relPath)) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Not Found");
   }
