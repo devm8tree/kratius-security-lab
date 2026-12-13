@@ -189,20 +189,149 @@ function isUnlocked(num) {
 }
 
 const CHECKPOINT_KEY = "kratius_signed_checkpoint_v5";
+const STATIC_STORE_KEY = "kratius_cloud_runtime_v5";
+let isStaticHosted = false;
+
+function loadStaticDb() {
+  try {
+    const raw = localStorage.getItem(STATIC_STORE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  const saltArr = new Uint8Array(12);
+  if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(saltArr);
+  const salt = Array.from(saltArr).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return {
+    salt,
+    unlockedMax: 1,
+    activeNum: 1,
+    xp: 0,
+    hintCost: 20,
+    solved: {},
+    steps: {},
+    wrongAttempts: {},
+    unlockAll: false,
+    lastLaptopSignal: null
+  };
+}
+
+function saveStaticDb(dbObj) {
+  localStorage.setItem(STATIC_STORE_KEY, JSON.stringify(dbObj));
+}
+
+async function computeRuntimeFlag(num, salt, unlockedMax) {
+  const msg = new TextEncoder().encode(`ksl-rt-${salt}-c${num}-m${unlockedMax}`);
+  const buf = await window.crypto.subtle.digest("SHA-256", msg);
+  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 8).toUpperCase();
+  return `KSL-${String(num).padStart(3, "0")}-${hex}`;
+}
+
+function staticHandsOnSpec(classNum) {
+  const mode = (classNum - 1) % 6;
+  const code = String(classNum).padStart(3, "0");
+  const base = window.location.origin;
+  if (mode === 0) {
+    return {
+      mode: "KALI_CURL_HEAD",
+      toolType: "terminal",
+      hintText: `In the Kali terminal, type by hand: curl -I ${base}/api/challenge/${classNum}`,
+      validateCli: (cmd) => /^curl\s+(-I|--head)\s+(https?:\/\/[^\s/]+)?(\/[^\s]*)?\/api\/challenge\/(\d+)\s*$/i.test(cmd.trim()) && cmd.includes(String(classNum))
+    };
+  }
+  if (mode === 1) {
+    return {
+      mode: "BURP_REPEATER_POST",
+      toolType: "burp",
+      hintText: `In Tab 2 (Burp Repeater), change line 1 from GET to POST, add 'Content-Type: application/json', include JSON body {"verify":true}, and click Send!`,
+      validateBurp: (rawReq) => {
+        const first = (rawReq.trim().split(/\r?\n/)[0] || "");
+        const hasPost = /^POST\s+.*\/api\/challenge\//i.test(first) && first.includes(String(classNum));
+        const hasJsonHdr = /content-type:\s*application\/json/i.test(rawReq);
+        const bodyStr = (rawReq.split(/\r?\n\r?\n/)[1] || "").trim();
+        let validJson = false;
+        try { validJson = Boolean(bodyStr && JSON.parse(bodyStr)); } catch (_) {}
+        return { ok: hasPost && hasJsonHdr && validJson, hasPost, hasJsonHdr, validJson };
+      }
+    };
+  }
+  if (mode === 2) {
+    return {
+      mode: "KALI_CLI_DECODE_GREP",
+      toolType: "terminal",
+      hintText: `In the Kali terminal, type by hand: grep "VERIFY_${code}" audit_${code}.log`,
+      validateCli: (cmd) => /^grep\s+(-i\s+)?["']?VERIFY_/i.test(cmd.trim()) && cmd.includes(`VERIFY_${code}`) && cmd.includes(`audit_${code}.log`)
+    };
+  }
+  if (mode === 3) {
+    return {
+      mode: "BURP_REPEATER_HEADER",
+      toolType: "burp",
+      hintText: `In Tab 2 (Burp Repeater), add header line 'X-Audit-Class: ${code}' right below Host and click Send!`,
+      validateBurp: (rawReq) => ({ ok: new RegExp(`x-audit-class:\\s*${code}\\b`, "i").test(rawReq) })
+    };
+  }
+  if (mode === 4) {
+    return {
+      mode: "KALI_CLI_CHMOD",
+      toolType: "terminal",
+      hintText: `In the Kali terminal, lock permissions by typing: chmod 600 id_rsa_${code}.key`,
+      validateCli: (cmd) => new RegExp(`^chmod\\s+0?600\\s+id_rsa_${code}\\.key$`).test(cmd.trim())
+    };
+  }
+  return {
+    mode: "KALI_CLI_SOCKETS",
+    toolType: "terminal",
+    hintText: `In the Kali terminal, inspect listening sockets by typing: ss -tulnp`,
+    validateCli: (cmd) => /^ss\s+-[tulnp]{3,6}$/.test(cmd.trim())
+  };
+}
 
 async function apiGetState() {
-  const savedToken = localStorage.getItem(CHECKPOINT_KEY) || "";
-  const res = await fetch("/api/state", {
-    headers: savedToken ? { "X-Kratius-Checkpoint": savedToken } : {}
-  });
-  serverState = await res.json();
-  if (serverState.checkpoint) {
-    localStorage.setItem(CHECKPOINT_KEY, serverState.checkpoint);
+  if (!isStaticHosted) {
+    try {
+      const savedToken = localStorage.getItem(CHECKPOINT_KEY) || "";
+      const res = await fetch("/api/state", {
+        headers: savedToken ? { "X-Kratius-Checkpoint": savedToken } : {}
+      });
+      if (res.ok) {
+        serverState = await res.json();
+        if (serverState.checkpoint) localStorage.setItem(CHECKPOINT_KEY, serverState.checkpoint);
+        return serverState;
+      }
+    } catch (_) {}
+    isStaticHosted = true;
   }
+
+  const sdb = loadStaticDb();
+  saveStaticDb(sdb);
+  const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  serverState = {
+    ...sdb,
+    unlockedMax: sdb.unlockAll ? 300 : sdb.unlockedMax,
+    laptop: {
+      hostname: isMobile ? "Mobile Lab Device" : "Cloud Browser Session",
+      platform: navigator.platform || "Web Device",
+      cpus: navigator.hardwareConcurrency || 4,
+      freeMemGB: "Live"
+    }
+  };
   return serverState;
 }
 
 async function apiRecordStep(classNum, step) {
+  if (isStaticHosted) {
+    const sdb = loadStaticDb();
+    if (!sdb.unlockAll && classNum > sdb.unlockedMax) return;
+    sdb.activeNum = classNum;
+    const prev = sdb.steps[String(classNum)] || 0;
+    const next = Math.max(prev, Math.min(3, Number(step || 0)));
+    if (next > prev) {
+      sdb.steps[String(classNum)] = next;
+      sdb.xp += 20;
+    }
+    saveStaticDb(sdb);
+    await apiGetState();
+    return;
+  }
   const res = await fetch("/api/step", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -233,12 +362,26 @@ async function advanceStep(minStep, quietChatNote) {
 /* PAID HINT SYSTEM: DEDUCTS XP EVERY TIME; BLOCKS HINTS WHEN XP IS FINISHED! */
 async function requestPaidHint() {
   const m = getMission();
-  const res = await fetch("/api/use-hint", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ classNum: m.num })
-  });
-  const data = await res.json();
+  let data;
+  if (isStaticHosted) {
+    const sdb = loadStaticDb();
+    if (sdb.xp <= 0) {
+      data = { ok: false, xpFinished: true, xp: 0, message: "⚠️ XP is finished (0 XP)! No hints can be displayed—solve steps on your own to earn XP again!" };
+    } else {
+      const deducted = Math.min(sdb.xp, 20);
+      sdb.xp = Math.max(0, sdb.xp - 20);
+      saveStaticDb(sdb);
+      const spec = staticHandsOnSpec(m.num);
+      data = { ok: true, deducted, xp: sdb.xp, hint: `First complete the Step 1 & Step 2 puzzle checks in Tab 1. Then for Step 3: ${spec.hintText}` };
+    }
+  } else {
+    const res = await fetch("/api/use-hint", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ classNum: m.num })
+    });
+    data = await res.json();
+  }
   await apiGetState();
   renderHUDHeader();
 
@@ -449,6 +592,7 @@ function renderMissionNav() {
         pushAIMessage(`Class #${m.code} is locked 🔒! Finish Class #${cur} first.`);
         return;
       }
+      document.getElementById("collapsible-rail-body").classList.remove("mobile-open");
       await selectMission(m.num, true);
     });
     frag.appendChild(btn);
@@ -1083,12 +1227,37 @@ async function submitKaliCommand(cmd) {
     return null;
   }
 
-  const res = await fetch("/api/hands-on", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ classNum: m.num, command: cmd })
-  });
-  const data = await res.json();
+  let data;
+  if (isStaticHosted) {
+    const sdb = loadStaticDb();
+    const curSteps = sdb.steps[String(m.num)] || 0;
+    if (curSteps < 2 && m.num !== 1) {
+      data = { ok: false, output: `[HOLD ON] Solve the Tab 1 Thinking Puzzle for Class #${m.code} first (Steps 1 & 2)!` };
+    } else {
+      const spec = staticHandsOnSpec(m.num);
+      sdb.lastLaptopSignal = { source: "Kali CLI", classNum: m.num, method: cmd.split(" ")[0], timestamp: Date.now() };
+      if (spec.validateCli(cmd)) {
+        sdb.steps[String(m.num)] = 3;
+        saveStaticDb(sdb);
+        const flag = await computeRuntimeFlag(m.num, sdb.salt, sdb.unlockedMax);
+        let simOut = `HTTP/1.1 200 OK\nX-Kratius-Class: ${m.code}\nX-Kratius-Flag: ${flag}`;
+        if (spec.mode === "KALI_CLI_DECODE_GREP") simOut = `audit_${m.code}.log:42:[ALERT] VERIFY_${m.code} matched -> Receipt: ${flag}`;
+        else if (spec.mode === "KALI_CLI_CHMOD") simOut = `mode of 'id_rsa_${m.code}.key' changed to 0600 (rw-------)\n[HARDENED] Verification Flag: ${flag}`;
+        else if (spec.mode === "KALI_CLI_SOCKETS") simOut = `tcp  LISTEN  0  128  127.0.0.1:8090  node\n[SOCKET AUDIT OK] Verification Flag: ${flag}`;
+        data = { ok: true, output: simOut, flag };
+      } else {
+        saveStaticDb(sdb);
+        data = { ok: false, output: `[CHECK SYNTAX] '${cmd}' didn't match Class #${m.code}'s required Linux task. Read Step 3 carefully!` };
+      }
+    }
+  } else {
+    const res = await fetch("/api/hands-on", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ classNum: m.num, command: cmd })
+    });
+    data = await res.json();
+  }
   writeTerm(data.output || "");
   await apiGetState();
   renderHUDHeader();
@@ -1109,12 +1278,39 @@ document.getElementById("term-form").addEventListener("submit", async (e) => {
 document.getElementById("burp-send-btn").addEventListener("click", async () => {
   const m = getMission();
   const rawPacket = document.getElementById("burp-raw-input").value;
-  const res = await fetch("/api/hands-on", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ classNum: m.num, rawPacket })
-  });
-  const data = await res.json();
+  let data;
+  if (isStaticHosted) {
+    const sdb = loadStaticDb();
+    if ((sdb.steps[String(m.num)] || 0) < 2 && m.num !== 1) {
+      data = { ok: false, output: `[HOLD ON] Complete Tab 1 Thinking Puzzle Steps 1 & 2 first!` };
+    } else {
+      const spec = staticHandsOnSpec(m.num);
+      const check = spec.validateBurp(rawPacket);
+      sdb.lastLaptopSignal = { source: "Burp Repeater", classNum: m.num, method: (rawPacket.split(" ")[0] || "RAW"), timestamp: Date.now() };
+      if (check.ok) {
+        sdb.steps[String(m.num)] = 3;
+        saveStaticDb(sdb);
+        const flag = await computeRuntimeFlag(m.num, sdb.salt, sdb.unlockedMax);
+        data = { ok: true, flag, output: `HTTP/1.1 200 OK\nContent-Type: application/json\nX-Kratius-Class: ${m.code}\nX-Kratius-Flag: ${flag}\n\n{"status":"REPEATER_VERIFIED"}` };
+      } else {
+        saveStaticDb(sdb);
+        let diag = `HTTP/1.1 400 Bad Request\n\nMissing header 'X-Audit-Class: ${m.code}'!`;
+        if (spec.mode === "BURP_REPEATER_POST") {
+          if (!check.hasPost) diag = `HTTP/1.1 405 Method Not Allowed\n\nChange line 1 from GET to POST!`;
+          else if (!check.hasJsonHdr) diag = "HTTP/1.1 415 Unsupported Media Type\n\nAdd header: Content-Type: application/json";
+          else diag = 'HTTP/1.1 400 Bad Request\n\nLeave a blank line after headers, then include valid JSON body like {"verify":true}';
+        }
+        data = { ok: false, output: diag };
+      }
+    }
+  } else {
+    const res = await fetch("/api/hands-on", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ classNum: m.num, rawPacket })
+    });
+    data = await res.json();
+  }
   document.getElementById("burp-raw-output").textContent = data.output || "";
   await apiGetState();
   renderHUDHeader();
@@ -1351,12 +1547,37 @@ document.getElementById("flag-form").addEventListener("submit", async (e) => {
   const flag = document.getElementById("flag-input").value.trim();
   if (!flag) return;
 
-  const res = await fetch("/api/verify-flag", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ classNum: m.num, flag })
-  });
-  const result = await res.json();
+  let result;
+  if (isStaticHosted) {
+    const sdb = loadStaticDb();
+    if ((sdb.steps[String(m.num)] || 0) < 3 && !sdb.solved[String(m.num)]) {
+      result = { ok: false, reason: "Complete both Tab 1 Thinking Puzzle and Tab 2 Hands-On task first!" };
+    } else {
+      const expected = await computeRuntimeFlag(m.num, sdb.salt, sdb.unlockedMax);
+      if (flag === expected) {
+        if (!sdb.solved[String(m.num)]) {
+          sdb.solved[String(m.num)] = true;
+          sdb.steps[String(m.num)] = 3;
+          sdb.xp += 60;
+          if (m.num >= sdb.unlockedMax && sdb.unlockedMax < 300) sdb.unlockedMax = m.num + 1;
+        }
+        saveStaticDb(sdb);
+        result = { ok: true };
+      } else {
+        const misses = (sdb.wrongAttempts[String(m.num)] || 0) + 1;
+        sdb.wrongAttempts[String(m.num)] = misses;
+        saveStaticDb(sdb);
+        result = { ok: false, wrongAttempts: misses, reason: `Flag mismatch for Class #${m.code}! Complete Tab 2 cleanly to generate this class's live flag.` };
+      }
+    }
+  } else {
+    const res = await fetch("/api/verify-flag", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ classNum: m.num, flag })
+    });
+    result = await res.json();
+  }
   await apiGetState();
 
   if (result.ok) {
@@ -1399,12 +1620,22 @@ document.getElementById("config-flag-btn").addEventListener("click", async () =>
 document.getElementById("reset-btn").addEventListener("click", async () => {
   if (window.confirm("Reset all 300-class progress back to Class #001?")) {
     localStorage.removeItem(CHECKPOINT_KEY);
-    await fetch("/api/reset", { method: "POST" });
+    localStorage.removeItem(STATIC_STORE_KEY);
+    if (!isStaticHosted) {
+      await fetch("/api/reset", { method: "POST" });
+    }
     declinedAssistForClass = {};
     document.getElementById("ai-feed").innerHTML = "";
     await boot();
   }
 });
+
+const mobileDrawerBtn = document.getElementById("mobile-classes-toggle");
+if (mobileDrawerBtn) {
+  mobileDrawerBtn.addEventListener("click", () => {
+    document.getElementById("collapsible-rail-body").classList.toggle("mobile-open");
+  });
+}
 
 setInterval(async () => {
   if (demoRunning) return;

@@ -669,3 +669,64 @@ body {
   padding: 0.5rem 0.72rem;
   border-radius: 10px;
 }
+
+/* RESPONSIVE PHONE & TABLET SUPPORT */
+.rail-collapsible {
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+  flex: 1;
+  min-height: 0;
+}
+
+.mobile-drawer-btn {
+  display: none;
+  background: rgba(34, 211, 238, 0.16);
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  padding: 0.38rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 1024px) {
+  .mobile-drawer-btn {
+    display: inline-block;
+  }
+  .rail {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .rail-collapsible {
+    display: none;
+    max-height: 360px;
+  }
+  .rail-collapsible.mobile-open {
+    display: flex;
+  }
+  .mission-nav {
+    max-height: 210px;
+  }
+  .sim-grid {
+    grid-template-columns: 1fr;
+  }
+  .assist-offer-bar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .flag-row {
+    flex-wrap: wrap;
+  }
+  #flag-input, #term-input, #ai-chat-input, .burp-textarea, .sim-input, .sim-select {
+    font-size: 16px; /* Prevents mobile iOS/Android auto-zoom on tap */
+  }
+  .celebration-card {
+    margin: 1rem;
+    padding: 1.4rem;
+  }
+  .dancing-stage {
+    font-size: 2.3rem;
+  }
+}
