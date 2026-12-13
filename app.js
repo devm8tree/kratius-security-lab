@@ -1,14 +1,14 @@
 // Self-heal stale PWA Service Worker HTML caches immediately at startup!
 (function selfHealStaleSwCache() {
-  if ("caches" in window && !document.getElementById("open-profile-btn")) {
+  if ("caches" in window && !document.getElementById("auth-modal")) {
     Promise.all([
       caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))),
       "serviceWorker" in navigator
         ? navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.unregister())))
         : Promise.resolve()
     ]).finally(() => {
-      if (!sessionStorage.getItem("ksl_reloaded_v9")) {
-        sessionStorage.setItem("ksl_reloaded_v9", "1");
+      if (!sessionStorage.getItem("ksl_reloaded_v10")) {
+        sessionStorage.setItem("ksl_reloaded_v10", "1");
         window.location.reload();
       }
     });
@@ -187,7 +187,101 @@ function attachAntiPasteToCommandInputs() {
   });
 }
 
-/* STATE HELPERS */
+/* =========================================================================
+   HYBRID MULTI-USER AUTHENTICATION VAULT (PBKDF2-SHA256 + SERVER + SUPABASE)
+   ========================================================================= */
+const AUTH_VAULT_KEY = "kratius_accounts_vault_v10";
+const AUTH_SESSION_KEY = "kratius_active_session_v10";
+const SUPABASE_CFG_KEY = "kratius_supabase_cfg_v10";
+
+function getActiveSession() {
+  try {
+    const raw = localStorage.getItem(AUTH_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function setActiveSession(sessObj) {
+  if (!sessObj) localStorage.removeItem(AUTH_SESSION_KEY);
+  else localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sessObj));
+}
+
+function isLoggedIn() {
+  const s = getActiveSession();
+  return Boolean(s && s.loginId);
+}
+
+function getAuthHeaders(extra = {}) {
+  const s = getActiveSession();
+  const h = { ...extra };
+  if (s && s.sessionToken) h["X-Kratius-Session"] = s.sessionToken;
+  return h;
+}
+
+function loadAccountsVault() {
+  try {
+    return JSON.parse(localStorage.getItem(AUTH_VAULT_KEY) || "{}");
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveAccountsVault(v) {
+  localStorage.setItem(AUTH_VAULT_KEY, JSON.stringify(v));
+}
+
+async function derivePbkdf2Hex(password, saltHex) {
+  const enc = new TextEncoder();
+  const keyMat = await window.crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const saltBytes = new Uint8Array(saltHex.match(/.{1,2}/g).map((b) => parseInt(b, 16)));
+  const bits = await window.crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" },
+    keyMat,
+    256
+  );
+  return Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function getSupabaseConfig() {
+  try {
+    const cfg = JSON.parse(localStorage.getItem(SUPABASE_CFG_KEY) || "null");
+    if (cfg && cfg.url && cfg.anonKey) return cfg;
+  } catch (_) {}
+  return null;
+}
+
+async function syncProgressToSupabase(dbObj) {
+  const cfg = getSupabaseConfig();
+  const sess = getActiveSession();
+  if (!cfg || !sess || !sess.sbAccessToken || !sess.sbUserId) return;
+  try {
+    await fetch(`${cfg.url.replace(/\/$/, "")}/rest/v1/kratius_learners`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${sess.sbAccessToken}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates"
+      },
+      body: JSON.stringify({
+        user_id: sess.sbUserId,
+        username: sess.displayName || sess.loginId,
+        avatar: sess.avatar || "🛡",
+        career_path: sess.careerPath || "Full-Stack Cyber",
+        xp: dbObj.xp || 0,
+        unlocked_max: dbObj.unlockedMax || 1,
+        active_num: dbObj.activeNum || 1,
+        solved: dbObj.solved || {},
+        steps: dbObj.steps || {},
+        updated_at: new Date().toISOString()
+      })
+    });
+  } catch (_) {}
+}
+
+/* STATE HELPERS (Guests play Class #001 Free; Classes #002-#300 require Account Login!) */
 function getMissionByNum(num) {
   return MISSIONS[num - 1] || MISSIONS[0];
 }
@@ -204,19 +298,21 @@ function isSolved(num) {
   return Boolean(serverState.solved && serverState.solved[String(num)]);
 }
 function isUnlocked(num) {
+  if (num === 1) return true;
+  if (!isLoggedIn()) return false;
   return Boolean(serverState.unlockAll || num <= (serverState.unlockedMax || 1));
 }
 
 const CHECKPOINT_KEY = "kratius_signed_checkpoint_v5";
-const STATIC_STORE_KEY = "kratius_cloud_runtime_v5";
-// Auto-detect GitHub Pages / static hosts immediately so zero 404/405 API calls ever fire!
+const GUEST_STORE_KEY = "kratius_guest_db_v10";
 let isStaticHosted = /\.github\.io$|\.pages\.dev$|\.netlify\.app$/i.test(window.location.hostname);
 
-function loadStaticDb() {
-  try {
-    const raw = localStorage.getItem(STATIC_STORE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (_) {}
+function getActiveDbStorageKey() {
+  const sess = getActiveSession();
+  return sess && sess.loginId ? `kratius_user_db_v10_${sess.loginId}` : GUEST_STORE_KEY;
+}
+
+function createFreshDbObject() {
   const saltArr = new Uint8Array(12);
   if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(saltArr);
   const salt = Array.from(saltArr).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -234,8 +330,17 @@ function loadStaticDb() {
   };
 }
 
+function loadStaticDb() {
+  try {
+    const raw = localStorage.getItem(getActiveDbStorageKey());
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return createFreshDbObject();
+}
+
 function saveStaticDb(dbObj) {
-  localStorage.setItem(STATIC_STORE_KEY, JSON.stringify(dbObj));
+  localStorage.setItem(getActiveDbStorageKey(), JSON.stringify(dbObj));
+  syncProgressToSupabase(dbObj);
 }
 
 async function computeRuntimeFlag(num, salt, unlockedMax) {
@@ -310,7 +415,7 @@ async function apiGetState() {
     try {
       const savedToken = localStorage.getItem(CHECKPOINT_KEY) || "";
       const res = await fetch("/api/state", {
-        headers: savedToken ? { "X-Kratius-Checkpoint": savedToken } : {}
+        headers: getAuthHeaders(savedToken ? { "X-Kratius-Checkpoint": savedToken } : {})
       });
       if (res.ok) {
         serverState = await res.json();
@@ -323,10 +428,13 @@ async function apiGetState() {
 
   const sdb = loadStaticDb();
   saveStaticDb(sdb);
+  const logged = isLoggedIn();
   const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   serverState = {
     ...sdb,
-    unlockedMax: sdb.unlockAll ? 300 : sdb.unlockedMax,
+    isGuest: !logged,
+    activeNum: logged ? (sdb.activeNum || 1) : 1,
+    unlockedMax: logged ? (sdb.unlockAll ? 300 : sdb.unlockedMax) : 1,
     laptop: {
       hostname: isMobile ? "Mobile Lab Device" : "Cloud Browser Session",
       platform: navigator.platform || "Web Device",
@@ -338,6 +446,7 @@ async function apiGetState() {
 }
 
 async function apiRecordStep(classNum, step) {
+  if (!isLoggedIn() && classNum > 1) return;
   if (isStaticHosted) {
     const sdb = loadStaticDb();
     if (!sdb.unlockAll && classNum > sdb.unlockedMax) return;
@@ -354,7 +463,7 @@ async function apiRecordStep(classNum, step) {
   }
   const res = await fetch("/api/step", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ classNum, step })
   });
   if (res.ok) {
@@ -397,7 +506,7 @@ async function requestPaidHint() {
   } else {
     const res = await fetch("/api/use-hint", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ classNum: m.num })
     });
     data = await res.json();
@@ -528,8 +637,16 @@ function renderHUDHeader() {
   const unlockedMax = serverState.unlockAll ? 300 : serverState.unlockedMax || 1;
   const cost = serverState.hintCost || 20;
 
-  document.getElementById("xp-display").textContent = `${serverState.xp} XP • ${unlockedMax} / 300 Unlocked`;
+  const logged = isLoggedIn();
+  document.getElementById("xp-display").textContent = logged
+    ? `${serverState.xp} XP • ${unlockedMax} / 300 Unlocked`
+    : `${serverState.xp} XP • Guest Preview (#001 Free)`;
   document.getElementById("xp-fill").style.width = `${Math.max(1, Math.round((unlockedMax / 300) * 100))}%`;
+
+  const authBtn = document.getElementById("sidebar-auth-btn");
+  if (authBtn) {
+    authBtn.textContent = logged ? `✓ @${getActiveSession().loginId}` : `🔐 Sign Up / Log In`;
+  }
 
   const hintChip = document.getElementById("buy-hint-chip");
   if (hintChip) {
@@ -590,7 +707,9 @@ function renderMissionNav() {
       unlocked ? "" : "locked"
     ].join(" ");
 
-    let badge = `<span class="lock-badge">🔒 Locked</span>`;
+    let badge = !isLoggedIn() && m.num > 1
+      ? `<span class="lock-badge">🔐 Account</span>`
+      : `<span class="lock-badge">🔒 Locked</span>`;
     if (solved) badge = `<span class="done-badge">★ Solved</span>`;
     else if (unlocked) badge = `<span class="open-badge">▶ ${m.toolKind === "burp" ? "Burp" : "Kali"}</span>`;
 
@@ -605,6 +724,15 @@ function renderMissionNav() {
 
     btn.addEventListener("click", async () => {
       if (demoRunning) return;
+      if (!isLoggedIn() && m.num > 1) {
+        openAuthModal(
+          "signup",
+          isSolved(1)
+            ? `🎉 Awesome job clearing Class #001! Create your free account (or Log In) to save your ${serverState.xp} XP and unlock Classes #002–#300!`
+            : `🔐 Classes #002–#300 require a free Kratius Academy account! Try Class #001 free, or Sign Up / Log In now.`
+        );
+        return;
+      }
       if (!isUnlocked(m.num)) {
         const cur = String(serverState.unlockedMax || 1).padStart(3, "0");
         pushAIMessage(`Class #${m.code} is locked 🔒! Finish Class #${cur} first.`);
@@ -1277,7 +1405,7 @@ async function submitKaliCommand(cmd) {
   } else {
     const res = await fetch("/api/hands-on", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ classNum: m.num, command: cmd })
     });
     data = await res.json();
@@ -1330,7 +1458,7 @@ document.getElementById("burp-send-btn").addEventListener("click", async () => {
   } else {
     const res = await fetch("/api/hands-on", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ classNum: m.num, rawPacket })
     });
     data = await res.json();
@@ -1461,15 +1589,18 @@ function triggerCelebration(mission) {
   const nextCode = String(nextNum).padStart(3, "0");
   const nextM = getMissionByNum(nextNum);
 
+  const guestNeedsAccount = !isLoggedIn() && mission.num === 1;
   document.getElementById("celeb-headline").textContent = `CLASS #${mission.code} SOLVED!`;
-  document.getElementById("celeb-praise").textContent =
-    `${pack.praise} Next up: Class #${nextCode} switches to ${MECHANIC_LABELS[nextM.mechanic]} + ${nextM.challengeMode}!`;
+  document.getElementById("celeb-praise").textContent = guestNeedsAccount
+    ? `${pack.praise} Create your free account now to save your ${serverState.xp} XP and unlock Classes #002–#300!`
+    : `${pack.praise} Next up: Class #${nextCode} switches to ${MECHANIC_LABELS[nextM.mechanic]} + ${nextM.challengeMode}!`;
 
   const nextBtn = document.getElementById("next-class-btn");
-  nextBtn.textContent =
-    mission.num < 300
-      ? `🚀 Start Class #${nextCode} (${nextM.toolKind === "burp" ? "🦊 Burp Repeater" : "💻 Kali CLI"}) →`
-      : `👑 Completed All 300 Classes!`;
+  nextBtn.textContent = guestNeedsAccount
+    ? `🔐 Create Free Account & Start Class #002 →`
+    : mission.num < 300
+    ? `🚀 Start Class #${nextCode} (${nextM.toolKind === "burp" ? "🦊 Burp Repeater" : "💻 Kali CLI"}) →`
+    : `👑 Completed All 300 Classes!`;
 
   const modal = document.getElementById("celebration-modal");
   modal.classList.add("show");
@@ -1478,6 +1609,13 @@ function triggerCelebration(mission) {
 
   nextBtn.onclick = async () => {
     modal.classList.remove("show");
+    if (guestNeedsAccount) {
+      openAuthModal(
+        "signup",
+        `🎉 Your ${serverState.xp} XP & Class #001 solve are ready to carry over! Create your free account (or Log In) to unlock Class #002!`
+      );
+      return;
+    }
     if (mission.num < 300) await selectMission(mission.num + 1, true);
   };
 }
@@ -1631,7 +1769,7 @@ document.getElementById("flag-form").addEventListener("submit", async (e) => {
   } else {
     const res = await fetch("/api/verify-flag", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ classNum: m.num, flag })
     });
     result = await res.json();
@@ -1681,11 +1819,11 @@ document.getElementById("config-flag-btn").addEventListener("click", async () =>
 });
 
 document.getElementById("reset-btn").addEventListener("click", async () => {
-  if (window.confirm("Reset all 300-class progress back to Class #001?")) {
+  if (window.confirm("Reset current profile's 300-class progress back to Class #001?")) {
     localStorage.removeItem(CHECKPOINT_KEY);
-    localStorage.removeItem(STATIC_STORE_KEY);
+    localStorage.removeItem(getActiveDbStorageKey());
     if (!isStaticHosted) {
-      await fetch("/api/reset", { method: "POST" });
+      await fetch("/api/reset", { method: "POST", headers: getAuthHeaders() });
     }
     declinedAssistForClass = {};
     document.getElementById("ai-feed").innerHTML = "";
@@ -1938,9 +2076,13 @@ onEl("print-cert-btn", "click", () => {
 });
 
 // 8. Per-Class Personal Analyst Notebook + Markdown Export
+function getActiveNotesStorageKey() {
+  const sess = getActiveSession();
+  return sess && sess.loginId ? `kratius_notes_v10_${sess.loginId}` : NOTES_KEY;
+}
 function getAllNotes() {
   try {
-    return JSON.parse(localStorage.getItem(NOTES_KEY) || "{}");
+    return JSON.parse(localStorage.getItem(getActiveNotesStorageKey()) || "{}");
   } catch (_) {
     return {};
   }
@@ -1954,10 +2096,14 @@ function loadCurrentClassNote() {
   if (inp) inp.value = notes[m.code] || "";
 }
 onEl("save-note-btn", "click", () => {
+  if (!isLoggedIn()) {
+    openAuthModal("signup", "🔐 Sign Up or Log In to save permanent study notes under your personal account!");
+    return;
+  }
   const m = getMission();
   const notes = getAllNotes();
   notes[m.code] = document.getElementById("class-note-input").value;
-  localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+  localStorage.setItem(getActiveNotesStorageKey(), JSON.stringify(notes));
   pushAIMessage(`💾 Saved your field note for Class #${m.code}!`, "event");
 });
 onEl("export-notes-btn", "click", () => {
@@ -2084,27 +2230,50 @@ const PROFILE_KEY = "kratius_public_profile_v7";
 const HOF_KEY = "kratius_ctf_hof_v7";
 
 function loadProfile() {
-  try {
-    const raw = localStorage.getItem(PROFILE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (_) {}
-  return { name: "Cyber Trainee", avatar: "🛡", path: "Full-Stack Cyber", onboarded: false };
+  const sess = getActiveSession();
+  if (sess && sess.loginId) {
+    return {
+      name: sess.displayName || sess.loginId,
+      avatar: sess.avatar || "🛡",
+      path: sess.careerPath || "Full-Stack Cyber",
+      loginId: sess.loginId,
+      onboarded: true
+    };
+  }
+  return { name: "Guest Trainee", avatar: "👤", path: "Guest Preview", onboarded: false };
 }
 
 function saveProfile(p) {
+  const sess = getActiveSession();
+  if (sess && sess.loginId) {
+    sess.displayName = p.name;
+    sess.avatar = p.avatar;
+    sess.careerPath = p.path;
+    setActiveSession(sess);
+    const vault = loadAccountsVault();
+    if (vault[sess.loginId]) {
+      vault[sess.loginId].displayName = p.name;
+      vault[sess.loginId].avatar = p.avatar;
+      vault[sess.loginId].careerPath = p.path;
+      saveAccountsVault(vault);
+    }
+  }
   localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
 }
 
 function applyProfileToUI() {
+  const logged = isLoggedIn();
   const p = loadProfile();
   const cEl = document.getElementById("learner-callsign");
   const aEl = document.getElementById("learner-avatar");
   const pEl = document.getElementById("learner-path-label");
   const certName = document.getElementById("cert-student-name");
-  if (cEl) cEl.textContent = p.name || "Cyber Trainee";
-  if (aEl) aEl.textContent = p.avatar || "🛡";
-  if (pEl) pEl.textContent = `Path: ${p.path || "Full-Stack Cyber"}`;
-  if (certName) certName.textContent = p.name || "Cyber Trainee";
+  if (cEl) cEl.textContent = logged ? p.name : "Guest Trainee";
+  if (aEl) aEl.textContent = logged ? p.avatar : "👤";
+  if (pEl) pEl.textContent = logged ? `Path: ${p.path}` : "Tap Sign Up to Unlock #002–#300";
+  if (certName) certName.textContent = logged ? p.name : "Guest Trainee (Sign Up to Verify)";
+  const logoutBtn = document.getElementById("logout-account-btn");
+  if (logoutBtn) logoutBtn.style.display = logged ? "block" : "none";
   updatePathRecommendationChip(getMission());
 }
 
@@ -2121,9 +2290,290 @@ function updatePathRecommendationChip(m) {
   chip.style.display = tracks && tracks.includes(m.trackId) ? "inline-block" : "none";
 }
 
+/* AUTHENTICATION MODAL & ACCOUNT CONTROLLERS */
+function switchAuthTab(mode) {
+  const isSu = mode === "signup";
+  const suBtn = document.getElementById("tab-signup-mode");
+  const liBtn = document.getElementById("tab-login-mode");
+  const suForm = document.getElementById("signup-form");
+  const liForm = document.getElementById("login-form");
+  if (suBtn) suBtn.classList.toggle("active", isSu);
+  if (liBtn) liBtn.classList.toggle("active", !isSu);
+  if (suForm) suForm.style.display = isSu ? "block" : "none";
+  if (liForm) liForm.style.display = isSu ? "none" : "block";
+  const suErr = document.getElementById("su-error");
+  const liErr = document.getElementById("li-error");
+  if (suErr) suErr.style.display = "none";
+  if (liErr) liErr.style.display = "none";
+}
+
+function openAuthModal(mode = "signup", customBannerText = "") {
+  switchAuthTab(mode);
+  const banner = document.getElementById("auth-gate-banner");
+  if (banner) {
+    banner.textContent =
+      customBannerText ||
+      "🚀 Create a free account (or Log In) to save your XP, unlock Classes #002–#300, and earn verified certificates!";
+  }
+  const cfg = getSupabaseConfig();
+  const sbUrlEl = document.getElementById("sb-url-input");
+  const sbKeyEl = document.getElementById("sb-key-input");
+  if (sbUrlEl) sbUrlEl.value = cfg ? cfg.url : "";
+  if (sbKeyEl) sbKeyEl.value = cfg ? cfg.anonKey : "";
+  document.getElementById("auth-modal").classList.add("show");
+}
+
+onEl("tab-signup-mode", "click", () => switchAuthTab("signup"));
+onEl("tab-login-mode", "click", () => switchAuthTab("login"));
+onEl("close-auth-btn", "click", () => document.getElementById("auth-modal").classList.remove("show"));
+
+onEl("sidebar-auth-btn", "click", () => {
+  if (isLoggedIn()) openProfileModal();
+  else openAuthModal("signup");
+});
+
+document.querySelectorAll(".pw-eye-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const inp = document.getElementById(btn.dataset.target);
+    if (inp) inp.type = inp.type === "password" ? "text" : "password";
+  });
+});
+
+onEl("save-sb-config-btn", "click", () => {
+  const url = document.getElementById("sb-url-input").value.trim();
+  const anonKey = document.getElementById("sb-key-input").value.trim();
+  if (!url || !anonKey) return alert("Enter both Supabase Project URL and public anon key.");
+  localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ url, anonKey }));
+  pushAIMessage("☁️ Supabase Cloud Auth & Sync connected!", "event");
+});
+
+onEl("clear-sb-config-btn", "click", () => {
+  localStorage.removeItem(SUPABASE_CFG_KEY);
+  document.getElementById("sb-url-input").value = "";
+  document.getElementById("sb-key-input").value = "";
+  pushAIMessage("Switched back to built-in PBKDF2 local account vault.", "event");
+});
+
+onEl("signup-form", "submit", async (e) => {
+  e.preventDefault();
+  const displayName = document.getElementById("su-name").value.trim();
+  const identifier = document.getElementById("su-id").value.trim().toLowerCase();
+  const password = document.getElementById("su-pw").value;
+  const avatar = document.getElementById("su-avatar").value;
+  const careerPath = document.getElementById("su-path").value;
+  const errEl = document.getElementById("su-error");
+  errEl.style.display = "none";
+
+  if (identifier.length < 3) {
+    errEl.textContent = "Email or username must be at least 3 characters.";
+    errEl.style.display = "block";
+    return;
+  }
+  if (password.length < 6) {
+    errEl.textContent = "Password must be at least 6 characters.";
+    errEl.style.display = "block";
+    return;
+  }
+
+  try {
+    const sbCfg = getSupabaseConfig();
+    let sbSession = null;
+    if (sbCfg && identifier.includes("@")) {
+      const sbRes = await fetch(`${sbCfg.url.replace(/\/$/, "")}/auth/v1/signup`, {
+        method: "POST",
+        headers: { apikey: sbCfg.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: identifier, password, data: { display_name: displayName, avatar, career_path: careerPath } })
+      });
+      const sbJson = await sbRes.json();
+      if (!sbRes.ok) throw new Error(sbJson.msg || sbJson.error_description || "Supabase signup failed.");
+      if (sbJson.access_token && sbJson.user) {
+        sbSession = { sbAccessToken: sbJson.access_token, sbUserId: sbJson.user.id };
+      }
+    }
+
+    if (!isStaticHosted) {
+      const res = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, displayName, password, avatar, careerPath })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "Could not create account.");
+      setActiveSession({
+        loginId: identifier,
+        displayName,
+        avatar,
+        careerPath,
+        sessionToken: data.sessionToken,
+        ...(sbSession || {})
+      });
+    } else {
+      const vault = loadAccountsVault();
+      if (vault[identifier]) {
+        throw new Error("That email or username is already registered—switch to the Log In tab!");
+      }
+      let guestRaw = null;
+      try { guestRaw = JSON.parse(localStorage.getItem(GUEST_STORE_KEY) || "null"); } catch (_) {}
+      const guestSolved1 = Boolean(guestRaw && guestRaw.solved && guestRaw.solved["1"]);
+
+      const saltBytes = new Uint8Array(16);
+      window.crypto.getRandomValues(saltBytes);
+      const saltHex = Array.from(saltBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const hashHex = await derivePbkdf2Hex(password, saltHex);
+
+      vault[identifier] = {
+        loginId: identifier,
+        displayName,
+        avatar,
+        careerPath,
+        saltHex,
+        hashHex,
+        createdAt: new Date().toISOString()
+      };
+      saveAccountsVault(vault);
+
+      setActiveSession({
+        loginId: identifier,
+        displayName,
+        avatar,
+        careerPath,
+        ...(sbSession || {})
+      });
+
+      const userDb = createFreshDbObject();
+      if (guestSolved1) {
+        userDb.solved = { "1": true };
+        userDb.steps = { "1": 3 };
+        userDb.unlockedMax = 2;
+        userDb.activeNum = 2;
+        userDb.xp = Math.max(guestRaw.xp || 0, 100);
+      } else if (guestRaw) {
+        userDb.xp = guestRaw.xp || 0;
+        userDb.steps = guestRaw.steps || {};
+      }
+      saveStaticDb(userDb);
+      localStorage.removeItem(GUEST_STORE_KEY);
+    }
+
+    document.getElementById("signup-form").reset();
+    document.getElementById("auth-modal").classList.remove("show");
+    await boot();
+    playUiChime("win");
+    pushAIMessage(`🎉 Account created! Welcome aboard, ${displayName}—your progress is now saved under @${identifier}!`, "event");
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.style.display = "block";
+  }
+});
+
+onEl("login-form", "submit", async (e) => {
+  e.preventDefault();
+  const identifier = document.getElementById("li-id").value.trim().toLowerCase();
+  const password = document.getElementById("li-pw").value;
+  const errEl = document.getElementById("li-error");
+  errEl.style.display = "none";
+
+  try {
+    const sbCfg = getSupabaseConfig();
+    let sbSession = null;
+    let cloudRow = null;
+
+    if (sbCfg && identifier.includes("@")) {
+      const sbRes = await fetch(`${sbCfg.url.replace(/\/$/, "")}/auth/v1/token?grant_type=password`, {
+        method: "POST",
+        headers: { apikey: sbCfg.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: identifier, password })
+      });
+      const sbJson = await sbRes.json();
+      if (!sbRes.ok) throw new Error(sbJson.error_description || "Invalid cloud email or password.");
+      sbSession = { sbAccessToken: sbJson.access_token, sbUserId: sbJson.user.id };
+
+      const pullRes = await fetch(`${sbCfg.url.replace(/\/$/, "")}/rest/v1/kratius_learners?user_id=eq.${sbJson.user.id}&select=*`, {
+        headers: { apikey: sbCfg.anonKey, Authorization: `Bearer ${sbJson.access_token}` }
+      });
+      if (pullRes.ok) {
+        const rows = await pullRes.json();
+        if (rows && rows[0]) cloudRow = rows[0];
+      }
+    }
+
+    if (!isStaticHosted) {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, password })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || "Invalid username or password.");
+      setActiveSession({
+        loginId: identifier,
+        displayName: data.user.displayName,
+        avatar: data.user.avatar,
+        careerPath: data.user.careerPath,
+        sessionToken: data.sessionToken,
+        ...(sbSession || {})
+      });
+    } else {
+      const vault = loadAccountsVault();
+      const rec = vault[identifier];
+      if (!rec && !sbSession) {
+        throw new Error("No account found for that email/username—create one in the Create Account tab!");
+      }
+      if (rec) {
+        const checkHash = await derivePbkdf2Hex(password, rec.saltHex);
+        if (checkHash !== rec.hashHex) {
+          throw new Error("Incorrect password—please try again.");
+        }
+      }
+      setActiveSession({
+        loginId: identifier,
+        displayName: cloudRow ? cloudRow.username : (rec ? rec.displayName : identifier),
+        avatar: cloudRow ? cloudRow.avatar : (rec ? rec.avatar : "🛡"),
+        careerPath: cloudRow ? cloudRow.career_path : (rec ? rec.careerPath : "Full-Stack Cyber"),
+        ...(sbSession || {})
+      });
+
+      if (cloudRow) {
+        const localDb = loadStaticDb();
+        if ((cloudRow.unlocked_max || 1) >= (localDb.unlockedMax || 1)) {
+          saveStaticDb({
+            ...localDb,
+            xp: cloudRow.xp || 0,
+            unlockedMax: cloudRow.unlocked_max || 1,
+            activeNum: cloudRow.active_num || 1,
+            solved: cloudRow.solved || {},
+            steps: cloudRow.steps || {}
+          });
+        }
+      }
+    }
+
+    document.getElementById("login-form").reset();
+    document.getElementById("auth-modal").classList.remove("show");
+    await boot();
+    playUiChime("step");
+    pushAIMessage(`🔐 Welcome back, ${loadProfile().name}! Loaded your saved progress.`, "event");
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.style.display = "block";
+  }
+});
+
+onEl("logout-account-btn", "click", async () => {
+  setActiveSession(null);
+  document.getElementById("profile-modal").classList.remove("show");
+  document.getElementById("ai-feed").innerHTML = "";
+  await boot();
+  pushAIMessage("👋 Logged out cleanly—now in Guest Preview Mode (Class #001 Free).", "event");
+});
+
 function openProfileModal() {
+  if (!isLoggedIn()) {
+    openAuthModal("signup");
+    return;
+  }
   const p = loadProfile();
-  document.getElementById("prof-name-input").value = p.name === "Cyber Trainee" ? "" : p.name;
+  document.getElementById("prof-name-input").value = p.name || "";
   document.getElementById("prof-path-select").value = p.path || "Full-Stack Cyber";
   document.querySelectorAll(".av-choice").forEach((b) => b.classList.toggle("active", b.dataset.av === p.avatar));
   document.getElementById("profile-modal").classList.add("show");

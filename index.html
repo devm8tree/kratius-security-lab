@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -26,16 +26,16 @@
         <button id="theme-toggle-btn" class="icon-btn" type="button" title="Switch Dark / Daylight Theme">🌙</button>
       </div>
 
-      <!-- PERSONALIZED LEARNER CARD (CLICK TO CUSTOMIZE PROFILE / SYNC DEVICES) -->
-      <div class="profile-widget" id="open-profile-btn" role="button" tabindex="0" title="Customize your learner profile, career path, or sync devices">
-        <div class="avatar-ring" id="learner-avatar">🛡</div>
+      <!-- PERSONALIZED LEARNER / ACCOUNT CARD -->
+      <div class="profile-widget" id="open-profile-btn" role="button" tabindex="0" title="Account, Career Path &amp; Cloud Sync">
+        <div class="avatar-ring" id="learner-avatar">👤</div>
         <div class="profile-meta" style="flex:1; min-width:0;">
           <div class="profile-row-top">
-            <strong id="learner-callsign">Cyber Trainee</strong>
+            <strong id="learner-callsign">Guest Trainee</strong>
             <span id="streak-badge" class="streak-pill" title="Daily active study streak">🔥 1d</span>
           </div>
-          <span id="xp-display">0 XP • 1 / 300 Unlocked</span>
-          <span id="learner-path-label" class="path-sub-badge">Path: Full-Stack Cyber</span>
+          <span id="xp-display">0 XP • Guest Preview (#001 Free)</span>
+          <span id="learner-path-label" class="path-sub-badge">Tap to Sign Up &amp; Save Progress</span>
         </div>
       </div>
 
@@ -44,8 +44,9 @@
       </div>
 
       <div class="quick-utility-bar">
-        <button id="open-drill-btn" type="button" class="utility-pill">⚡ +15 XP Drill</button>
-        <button id="sync-progress-btn" type="button" class="utility-pill" title="Transfer progress between phone &amp; laptop">🔄 Sync / Profile</button>
+        <button id="sidebar-auth-btn" type="button" class="utility-pill auth-cta-pill">🔐 Sign Up / Log In</button>
+        <button id="open-drill-btn" type="button" class="utility-pill">⚡ +15 XP</button>
+        <button id="sync-progress-btn" type="button" class="utility-pill" title="Account settings &amp; device sync">⚙ Account</button>
         <button id="install-pwa-btn" type="button" class="utility-pill" style="display:none;">📲 App</button>
       </div>
 
@@ -409,6 +410,103 @@
     </button>
   </nav>
 
+  <!-- SIGN UP / LOG IN AUTHENTICATION GATE MODAL -->
+  <div id="auth-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card auth-card" style="text-align:left; max-width:470px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.6rem;">
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <div class="logo-hex" style="width:28px; height:28px; font-size:0.9rem;">K</div>
+          <h3 style="color:var(--cyan); font-size:1.05rem;">Kratius Academy Account</h3>
+        </div>
+        <button type="button" id="close-auth-btn" class="ghost-btn">✕ Guest (#001)</button>
+      </div>
+
+      <div id="auth-gate-banner" class="auth-gate-banner">
+        🚀 Create a free account (or Log In) to save your XP, unlock Classes <strong>#002–#300</strong>, and earn verified certificates!
+      </div>
+
+      <div class="auth-mode-tabs">
+        <button type="button" class="auth-tab-btn active" id="tab-signup-mode" data-mode="signup">✨ Create Account</button>
+        <button type="button" class="auth-tab-btn" id="tab-login-mode" data-mode="login">🔐 Log In</button>
+      </div>
+
+      <!-- SIGN UP FORM -->
+      <form id="signup-form">
+        <label class="auth-lbl">Full Name or Callsign (for Certificates):</label>
+        <input id="su-name" class="sim-input" type="text" maxlength="32" placeholder="e.g. Jordan Blake" required />
+
+        <label class="auth-lbl">Email or Username:</label>
+        <input id="su-id" class="sim-input" type="text" maxlength="64" placeholder="e.g. jordan@email.com or jordan_sec" autocomplete="username" required />
+
+        <label class="auth-lbl">Password (min 6 characters — PBKDF2-SHA256 hashed):</label>
+        <div class="pw-row">
+          <input id="su-pw" class="sim-input" type="password" minlength="6" placeholder="Create a strong password..." autocomplete="new-password" required style="margin-bottom:0;" />
+          <button type="button" class="ghost-btn pw-eye-btn" data-target="su-pw">👁</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.5rem; margin-top:0.55rem;">
+          <div>
+            <label class="auth-lbl">Avatar:</label>
+            <select id="su-avatar" class="sim-select">
+              <option value="🛡">🛡 Shield</option>
+              <option value="🦊">🦊 Fox</option>
+              <option value="⚡">⚡ Bolt</option>
+              <option value="🦅">🦅 Falcon</option>
+              <option value="🐉">🐉 Dragon</option>
+              <option value="🛰">🛰 Satellite</option>
+              <option value="👑">👑 Crown</option>
+            </select>
+          </div>
+          <div>
+            <label class="auth-lbl">Career Track:</label>
+            <select id="su-path" class="sim-select">
+              <option value="Full-Stack Cyber">🚀 Full-Stack (300)</option>
+              <option value="SOC & Blue Team">🛡 SOC &amp; Blue Team</option>
+              <option value="AppSec & Bug Bounty">🌐 Web AppSec</option>
+              <option value="Cloud & Zero-Trust">☁️ Cloud &amp; Zero-Trust</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="su-error" class="auth-err" style="display:none;"></div>
+        <button type="submit" class="neon-btn emerald" style="width:100%; padding:0.62rem; font-size:0.86rem; margin-top:0.35rem;">
+          🚀 Create Account &amp; Unlock Academy
+        </button>
+      </form>
+
+      <!-- LOG IN FORM -->
+      <form id="login-form" style="display:none;">
+        <label class="auth-lbl">Email or Username:</label>
+        <input id="li-id" class="sim-input" type="text" placeholder="Enter your email or username..." autocomplete="username" required />
+
+        <label class="auth-lbl">Password:</label>
+        <div class="pw-row" style="margin-bottom:0.65rem;">
+          <input id="li-pw" class="sim-input" type="password" placeholder="Enter your password..." autocomplete="current-password" required style="margin-bottom:0;" />
+          <button type="button" class="ghost-btn pw-eye-btn" data-target="li-pw">👁</button>
+        </div>
+
+        <div id="li-error" class="auth-err" style="display:none;"></div>
+        <button type="submit" class="neon-btn" style="width:100%; padding:0.62rem; font-size:0.86rem;">
+          🔐 Log In to My Account
+        </button>
+      </form>
+
+      <!-- OPTIONAL SUPABASE CLOUD SYNC CONNECTOR -->
+      <details class="cloud-connect-drawer">
+        <summary>☁️ Optional: Connect Supabase Cloud Auth &amp; Sync</summary>
+        <p style="font-size:0.71rem; color:var(--muted); margin:0.35rem 0;">
+          Accounts work immediately with built-in PBKDF2 encryption. Platform owners can paste a Supabase URL &amp; Anon Key below to enable global Postgres cloud login across devices:
+        </p>
+        <input id="sb-url-input" class="sim-input" type="url" placeholder="https://your-project.supabase.co" />
+        <input id="sb-key-input" class="sim-input" type="text" placeholder="Supabase public anon key..." />
+        <div style="display:flex; gap:0.4rem;">
+          <button type="button" id="save-sb-config-btn" class="neon-btn secondary">Save Cloud Config</button>
+          <button type="button" id="clear-sb-config-btn" class="ghost-btn">Disconnect</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
   <!-- LEARNER PROFILE, CAREER PATH & CROSS-DEVICE SYNC MODAL (OPEN TO ANY LEARNER!) -->
   <div id="profile-modal" class="celebration-modal" aria-live="polite">
     <div class="celebration-card" style="text-align:left; max-width:530px;">
@@ -439,7 +537,8 @@
         <option value="Cloud & Zero-Trust">☁️ Cloud &amp; Zero-Trust Architect (Containers, OAuth2, Code Audit)</option>
       </select>
 
-      <button type="button" id="save-profile-btn" class="neon-btn emerald" style="width:100%; margin-bottom:0.9rem;">✓ Save My Learner Profile</button>
+      <button type="button" id="save-profile-btn" class="neon-btn emerald" style="width:100%; margin-bottom:0.55rem;">✓ Save My Learner Profile</button>
+      <button type="button" id="logout-account-btn" class="ghost-btn" style="width:100%; margin-bottom:0.85rem; color:#f43f5e; border-color:rgba(244,63,94,0.4); display:none;">🚪 Log Out of Account</button>
 
       <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem;">
         <strong style="font-size:0.78rem; color:#fde68a; display:block; margin-bottom:0.35rem;">🔄 Move Progress Between Phone &amp; Laptop</strong>
@@ -486,7 +585,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="curriculum.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

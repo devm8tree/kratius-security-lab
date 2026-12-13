@@ -936,3 +936,89 @@ body.theme-light .celebration-card p {
   color: #fef3c7;
   margin-bottom: 0.35rem;
 }
+
+/* =========================================================================
+   HYBRID MULTI-USER AUTHENTICATION & ACCOUNT STYLES
+   ========================================================================= */
+.auth-cta-pill {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.24), rgba(16, 185, 129, 0.22));
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.auth-gate-banner {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.78rem;
+  line-height: 1.42;
+  margin-bottom: 0.75rem;
+  color: var(--text);
+}
+
+.auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.auth-tab-btn {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 0.48rem;
+  border-radius: 9px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-tab-btn.active {
+  background: rgba(34, 211, 238, 0.18);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.auth-lbl {
+  display: block;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--cyan);
+  margin-bottom: 0.22rem;
+}
+
+.pw-row {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.pw-eye-btn {
+  height: 36px;
+  padding: 0 0.6rem;
+}
+
+.auth-err {
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #f43f5e;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  margin: 0.45rem 0;
+}
+
+.cloud-connect-drawer {
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed rgba(148, 163, 184, 0.25);
+  font-size: 0.74rem;
+}
+
+.cloud-connect-drawer summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}

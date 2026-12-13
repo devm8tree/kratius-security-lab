@@ -9,6 +9,7 @@ const HOST = process.env.HOST || "0.0.0.0";
 const ROOT = __dirname;
 const WORKSPACE_DIR = path.join(ROOT, "lab-workspace");
 const STATE_FILE = path.join(ROOT, "kratius-progress.json");
+const USERS_FILE = path.join(ROOT, "kratius-users.json");
 const HINT_COST = 20;
 
 if (!fs.existsSync(WORKSPACE_DIR)) {
@@ -17,6 +18,41 @@ if (!fs.existsSync(WORKSPACE_DIR)) {
 
 const SERVER_SECRET = process.env.KRATIUS_SECRET || crypto.randomBytes(24).toString("hex");
 const INSTRUCTOR_PIN = process.env.KRATIUS_INSTRUCTOR_PIN || crypto.randomBytes(5).toString("hex");
+
+function loadUsersStore() {
+  try {
+    if (fs.existsSync(USERS_FILE)) return JSON.parse(fs.readFileSync(USERS_FILE, "utf8"));
+  } catch (_) {}
+  return { users: {} }; // keyed by lowercase identifier (email or username)
+}
+let usersStore = loadUsersStore();
+function saveUsersStore() {
+  try { fs.writeFileSync(USERS_FILE, JSON.stringify(usersStore, null, 2), "utf8"); } catch (_) {}
+}
+
+function hashPasswordPbkdf2(password, saltHex) {
+  return crypto.pbkdf2Sync(String(password), saltHex, 100000, 32, "sha256").toString("hex");
+}
+
+function createSignedSessionToken(loginId) {
+  const b64 = Buffer.from(JSON.stringify({ uid: loginId, ts: Date.now() }), "utf8").toString("base64");
+  const sig = crypto.createHmac("sha256", SERVER_SECRET).update(`sess.${b64}`).digest("hex");
+  return `${b64}.${sig}`;
+}
+
+function getAuthenticatedUser(req) {
+  const tok = String(req.headers["x-kratius-session"] || "");
+  if (!tok.includes(".")) return null;
+  const [b64, sig] = tok.split(".");
+  const expected = crypto.createHmac("sha256", SERVER_SECRET).update(`sess.${b64}`).digest("hex");
+  if (sig !== expected) return null;
+  try {
+    const { uid } = JSON.parse(Buffer.from(b64, "base64").toString("utf8"));
+    return usersStore.users[uid] || null;
+  } catch (_) {
+    return null;
+  }
+}
 
 function signCheckpoint() {
   const payload = JSON.stringify({
@@ -75,6 +111,7 @@ let db = loadServerState();
 
 function saveServerState() {
   try {
+    saveUsersStore();
     fs.writeFileSync(STATE_FILE, JSON.stringify(db, null, 2), "utf8");
   } catch (_) {}
 }
@@ -228,21 +265,95 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const pathname = parsedUrl.pathname;
 
-  // 1. State & Laptop Bridge (Restores HMAC-signed cloud checkpoint if free cloud container restarted!)
+  // Bind active `db` pointer to logged-in user's private progress (or guest progress if unauthenticated!)
+  const authUser = getAuthenticatedUser(req);
+  const guestDb = loadServerState();
+  db = authUser ? authUser.progress : guestDb;
+  const persistCurrentDb = () => {
+    if (authUser) saveUsersStore();
+    else {
+      try { fs.writeFileSync(STATE_FILE, JSON.stringify(db, null, 2), "utf8"); } catch (_) {}
+    }
+  };
+
+  // 0. Multi-User Account Sign Up & Login (PBKDF2-SHA256, 100k iterations)
+  if (pathname === "/api/auth/signup" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const loginId = String(body.identifier || "").trim().toLowerCase();
+    const displayName = String(body.displayName || loginId).trim().slice(0, 32);
+    const password = String(body.password || "");
+    if (loginId.length < 3) return sendJson(res, 400, { ok: false, error: "Username or email must be at least 3 characters." });
+    if (password.length < 6) return sendJson(res, 400, { ok: false, error: "Password must be at least 6 characters." });
+    if (usersStore.users[loginId]) return sendJson(res, 409, { ok: false, error: "An account with that email/username already exists—please Log In!" });
+
+    const salt = crypto.randomBytes(16).toString("hex");
+    const hash = hashPasswordPbkdf2(password, salt);
+    // Carry over Guest Class #001 XP & solve seamlessly into their new account!
+    const guestSolved1 = Boolean(guestDb.solved && guestDb.solved["1"]);
+    usersStore.users[loginId] = {
+      loginId,
+      displayName,
+      avatar: String(body.avatar || "🛡"),
+      careerPath: String(body.careerPath || "Full-Stack Cyber"),
+      salt,
+      hash,
+      createdAt: new Date().toISOString(),
+      progress: {
+        unlockedMax: guestSolved1 ? 2 : 1,
+        activeNum: guestSolved1 ? 2 : 1,
+        xp: guestSolved1 ? Math.max(guestDb.xp || 0, 100) : (guestDb.xp || 0),
+        solved: guestSolved1 ? { "1": true } : {},
+        steps: guestSolved1 ? { "1": 3 } : { ...guestDb.steps },
+        wrongAttempts: {},
+        customFlags: {},
+        unlockAll: false,
+        lastLaptopSignal: null
+      }
+    };
+    saveUsersStore();
+    const sessionToken = createSignedSessionToken(loginId);
+    return sendJson(res, 200, {
+      ok: true,
+      sessionToken,
+      user: { loginId, displayName, avatar: usersStore.users[loginId].avatar, careerPath: usersStore.users[loginId].careerPath }
+    });
+  }
+
+  if (pathname === "/api/auth/login" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    const loginId = String(body.identifier || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    const record = usersStore.users[loginId];
+    if (!record || hashPasswordPbkdf2(password, record.salt) !== record.hash) {
+      return sendJson(res, 401, { ok: false, error: "Invalid email/username or password." });
+    }
+    const sessionToken = createSignedSessionToken(loginId);
+    return sendJson(res, 200, {
+      ok: true,
+      sessionToken,
+      user: { loginId, displayName: record.displayName, avatar: record.avatar, careerPath: record.careerPath }
+    });
+  }
+
+  // 1. State & Laptop Bridge (Guests capped to Class #001 Free Preview until Sign Up / Login!)
   if (pathname === "/api/state" && req.method === "GET") {
     const clientCheckpoint = req.headers["x-kratius-checkpoint"];
-    if (clientCheckpoint) {
+    if (clientCheckpoint && !authUser) {
       tryRestoreSignedCheckpoint(String(clientCheckpoint));
     }
+    const effectiveMax = authUser ? (db.unlockAll ? 300 : db.unlockedMax) : 1;
     return sendJson(res, 200, {
-      unlockedMax: db.unlockAll ? 300 : db.unlockedMax,
-      activeNum: db.activeNum,
+      isGuest: !authUser,
+      authRequiredAfterClass1: !authUser && Boolean(db.solved && db.solved["1"]),
+      user: authUser ? { loginId: authUser.loginId, displayName: authUser.displayName, avatar: authUser.avatar, careerPath: authUser.careerPath } : null,
+      unlockedMax: effectiveMax,
+      activeNum: authUser ? db.activeNum : 1,
       xp: db.xp,
       hintCost: HINT_COST,
       solved: db.solved,
       steps: db.steps,
       wrongAttempts: db.wrongAttempts,
-      unlockAll: db.unlockAll,
+      unlockAll: Boolean(authUser && db.unlockAll),
       checkpoint: signCheckpoint(),
       lastLaptopSignal: db.lastLaptopSignal,
       laptop: {
