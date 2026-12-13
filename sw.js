@@ -1,4 +1,4 @@
-const CACHE_NAME = "kratius-lab-pwa-v7";
+const CACHE_NAME = "kratius-lab-pwa-v8";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -24,12 +24,22 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || e.request.url.includes("/api/")) return;
+  // Never intercept API calls, partial HTTP Range requests, or MP3 streams (prevents HTTP 206/416 cache errors!)
+  if (
+    e.request.method !== "GET" ||
+    e.request.url.includes("/api/") ||
+    e.request.headers.has("range") ||
+    e.request.url.endsWith(".mp3")
+  ) {
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+        if (res && res.status === 200 && res.type === "basic") {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+        }
         return res;
       })
       .catch(() => caches.match(e.request))

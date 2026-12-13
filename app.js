@@ -55,41 +55,56 @@ function setSubtitle(text, highlight = false) {
   bar.classList.toggle("active-demo", highlight);
 }
 
-// Plays pre-rendered studio Neural AI MP3 smoothly from start to finish with zero cutoffs
+const audioBlobUrlCache = new Map();
+
+// Fetches MP3 as a full Blob once and plays from blob: URL so servers/CDNs NEVER throw HTTP 206/416 Range errors!
+async function getAudioBlobUrl(clipKey) {
+  if (audioBlobUrlCache.has(clipKey)) return audioBlobUrlCache.get(clipKey);
+  const res = await fetch(`audio/${clipKey}.mp3`, { cache: "force-cache" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  audioBlobUrlCache.set(clipKey, objUrl);
+  return objUrl;
+}
+
 function playNeuralClip(clipKey, subtitleOverride, forceSpeak = false) {
   const caption = subtitleOverride || NEURAL_CLIP_TEXT[clipKey] || "";
   if (caption) setSubtitle(caption, forceSpeak || demoRunning);
 
-  return new Promise((resolve) => {
+  return new Promise(async (resolve) => {
     stopNeuralAudio();
     if (!voiceOn && !forceSpeak) {
       setTimeout(resolve, 1800);
       return;
     }
 
-    const audio = new Audio(`audio/${clipKey}.mp3`);
-    audio.preload = "auto";
-    activeNeuralAudio = audio;
     const orb = document.getElementById("ai-orb");
-    if (orb) orb.classList.add("speaking");
-
     let settled = false;
     const finish = () => {
       if (settled) return;
       settled = true;
       if (orb) orb.classList.remove("speaking");
-      if (activeNeuralAudio === audio) activeNeuralAudio = null;
+      activeNeuralAudio = null;
       resolve();
     };
 
-    audio.addEventListener("ended", () => setTimeout(finish, 260), { once: true });
-    audio.addEventListener("error", () => setTimeout(finish, 2400), { once: true });
-    // Generous 35s safety guard only in case tab suspends audio; never cuts off normal speech!
-    setTimeout(finish, 35000);
+    try {
+      const blobUrl = await getAudioBlobUrl(clipKey);
+      const audio = new Audio(blobUrl);
+      activeNeuralAudio = audio;
+      if (orb) orb.classList.add("speaking");
 
-    const playPromise = audio.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => setTimeout(finish, 2400));
+      audio.addEventListener("ended", () => setTimeout(finish, 240), { once: true });
+      audio.addEventListener("error", () => setTimeout(finish, 2200), { once: true });
+      setTimeout(finish, 35000);
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => setTimeout(finish, 2200));
+      }
+    } catch (_) {
+      setTimeout(finish, 2200);
     }
   });
 }
@@ -172,7 +187,8 @@ function isUnlocked(num) {
 
 const CHECKPOINT_KEY = "kratius_signed_checkpoint_v5";
 const STATIC_STORE_KEY = "kratius_cloud_runtime_v5";
-let isStaticHosted = false;
+// Auto-detect GitHub Pages / static hosts immediately so zero 404/405 API calls ever fire!
+let isStaticHosted = /\.github\.io$|\.pages\.dev$|\.netlify\.app$/i.test(window.location.hostname);
 
 function loadStaticDb() {
   try {
@@ -587,6 +603,7 @@ function activateStageTab(tabName) {
 
 async function selectMission(num, announce = false) {
   hideAssistOffer();
+  const switchedClass = serverState.activeNum !== num;
   await apiRecordStep(num, getStepFor(num));
   activateStageTab("sim");
   renderMissionNav();
@@ -594,6 +611,11 @@ async function selectMission(num, announce = false) {
   renderHandsOnToolPane();
   renderSimulator();
   const m = getMission();
+  if (switchedClass) {
+    const termOut = document.getElementById("term-output");
+    if (termOut) termOut.innerHTML = "";
+    writeTerm(`Kratius Academy CLI — Ready for Class #${m.code} (${m.challengeMode}). Type commands by hand!`);
+  }
   setSubtitle(`Class #${m.code} (${MECHANIC_LABELS[m.mechanic]}): Solve the puzzle first, then complete ${m.challengeMode}!`, false);
 
   if (announce) {
@@ -1438,37 +1460,72 @@ function triggerCelebration(mission) {
   };
 }
 
-/* AI CHAT & HINT ROUTER (Asking for hint in chat ALSO deducts XP and blocks when XP is 0!) */
+/* AI CHAT & HINT ROUTER (Smart Technical Q&A + Paid Hint Economy) */
+const TECH_QA_MATCHERS = [
+  [/curl\s+-i\b|what is curl|header probe/i, "curl -I sends an HTTP HEAD request—it fetches ONLY the server's response headers (like status codes, security policies, and custom headers) without downloading the full page body."],
+  [/x-powered-by|debug header|version leak/i, "Headers like X-Powered-By or X-Debug-Config-Dump advertise exact backend versions or settings to attackers. Production servers strip them completely."],
+  [/post\s+vs\s+get|get\s+vs\s+post|\b405\b|method not allowed/i, "GET fetches data via URL parameters (which leak into browser history and proxy logs), while POST sends structured data (like JSON) inside the request body. Sending GET to a POST-only route returns 405 Method Not Allowed."],
+  [/base64/i, "Base64 translates binary or text into a public 64-character alphabet for safe transport. It uses NO secret key, so anyone can decode it instantly—never use Base64 instead of encryption!"],
+  [/chmod|permission|\b600\b|\b777\b/i, "In Linux, chmod 600 (-rw-------) locks a private key so ONLY the owner can read or write it. Mode 777 (-rwxrwxrwx) dangerously lets every local account read and modify the file."],
+  [/\bgrep\b/i, "grep searches text and log files line-by-line for matching patterns (for example: grep \"VERIFY_003\" audit_003.log) so analysts can pinpoint alerts across huge logs."],
+  [/\bss\b|tulnp|socket|listening port/i, "ss -tulnp lists active TCP (-t) and UDP (-u) listening (-l) sockets with numeric ports (-n) and process names (-p) so defenders can spot unexpected open services."],
+  [/httponly|samesite|cookie/i, "HttpOnly blocks JavaScript (document.cookie) from stealing session cookies during XSS; Secure restricts cookies to HTTPS; SameSite blocks cross-site CSRF requests."],
+  [/idor|bola|ownership/i, "IDOR (Broken Object-Level Authorization) happens when an API fetches a record by ID (like /invoices/102) without checking that the logged-in session user actually owns record 102."],
+  [/sql|prepared|parameter/i, "Prepared statements ('?') compile the SQL command structure first and bind user input strictly as non-executable literal values, stopping SQL injection completely."],
+  [/jwt|alg.*none|bearer/i, "JWTs have 3 parts: Header.Payload.Signature. Gateways must reject 'alg: none' and verify cryptographic signatures (RS256/HS256) and expiration ('exp') on every request."],
+  [/cors|origin/i, "CORS controls which external domains may read browser responses. Never reflect arbitrary Origin headers alongside Access-Control-Allow-Credentials: true—use an exact domain allowlist!"],
+  [/xss|textcontent|innerhtml|escape|encoding/i, "XSS occurs when untrusted input is rendered as active HTML/JS. Using element.textContent and context-aware HTML entity encoding (&lt; &gt;) neutralizes markup safely."]
+];
+
 async function handleMentorQuery(query) {
   const q = query.toLowerCase();
   const m = getMission();
   const step = getStepFor(m.num);
 
-  if (q === "hint" || q.includes("hint") || q.includes("syntax") || q.includes("command") || q.includes("answer") || q.includes("solve")) {
+  if (q === "hint" || /\b(give me a hint|use hint|syntax hint|show answer|solve for me)\b/i.test(q)) {
     await requestPaidHint();
     return;
   }
-  if (q === "next" || q.includes("goal") || q.includes("what")) {
+  if (q === "next" || q.includes("goal") || q === "what do i do") {
     pushAIMessage(getStepSummaryText(m, step, isSolved(m.num)), "ai");
     return;
   }
-  if (q.includes("why") || q.includes("explain")) {
+  if (q === "why" || q.includes("why does this work")) {
     pushAIMessage(
-      `Why this matters: "${m.shortTitle}" combines ${MECHANIC_LABELS[m.mechanic]} with ${m.challengeMode} so you practice varied real-world tools instead of memorizing one command.`,
+      `Why this matters: "${m.shortTitle}" combines ${MECHANIC_LABELS[m.mechanic]} with ${m.challengeMode} so you practice varied real-world defensive tools instead of memorizing one command.`,
       "ai"
     );
     return;
   }
-  if (q.includes("burp") || q.includes("kali") || q.includes("tool")) {
+  if (q === "burp" || q.includes("tool tip") || q.includes("how do i use burp")) {
     pushAIMessage(
       m.toolKind === "burp"
         ? `Class #${m.code} uses 🦊 Burp Suite Repeater in Tab 2 (no curl needed!)—edit the raw HTTP packet by hand and click Send.`
-        : `Class #${m.code} uses 💻 WSL Kali CLI in Tab 2—type the required Linux command by hand (paste is disabled!).`,
+        : `Class #${m.code} uses 💻 Kali CLI in Tab 2—type the required Linux command by hand (paste is disabled!).`,
       "ai"
     );
     return;
   }
-  pushAIMessage(`On Class #${m.code}: ${getStepSummaryText(m, step, isSolved(m.num))} (Need a syntax hint? Click 'Use Hint' for -20 XP!)`, "ai");
+
+  for (const [pattern, explanation] of TECH_QA_MATCHERS) {
+    if (pattern.test(q)) {
+      pushAIMessage(`🧠 ${explanation}`, "ai");
+      return;
+    }
+  }
+
+  // Also search the built-in 20-term Cyber Glossary!
+  if (typeof CYBER_GLOSSARY !== "undefined") {
+    const gHit = CYBER_GLOSSARY.find(([term]) =>
+      term.toLowerCase().split(/[^a-z0-9]+/).some((word) => word.length >= 3 && q.includes(word))
+    );
+    if (gHit) {
+      pushAIMessage(`📖 ${gHit[0]}: ${gHit[1]}`, "ai");
+      return;
+    }
+  }
+
+  pushAIMessage(`On Class #${m.code} (${MECHANIC_LABELS[m.mechanic]}): ${getStepSummaryText(m, step, isSolved(m.num))} (Ask me about any security concept like curl, POST, Base64, chmod, IDOR, JWT, or CORS—or click 'Use Hint' for -20 XP!)`, "ai");
 }
 
 document.querySelectorAll(".prompt-chip").forEach((chip) => {
@@ -1500,6 +1557,8 @@ document.querySelectorAll(".tier-btn").forEach((btn) => {
 
 document.getElementById("track-select").addEventListener("change", (e) => {
   uiFilter.track = e.target.value;
+  uiFilter.tier = "all";
+  document.querySelectorAll(".tier-btn").forEach((b) => b.classList.toggle("active", b.dataset.tier === "all"));
   renderMissionNav();
 });
 
@@ -1574,6 +1633,10 @@ document.getElementById("flag-form").addEventListener("submit", async (e) => {
 });
 
 document.getElementById("config-flag-btn").addEventListener("click", async () => {
+  if (isStaticHosted) {
+    openProfileModal();
+    return;
+  }
   const pin = window.prompt("Instructor Protected Panel — Enter Server Instructor PIN:");
   if (!pin) return;
   const choice = window.prompt("Type 'UNLOCK_ALL' to toggle preview of all 300 classes, or enter a custom flag:", "UNLOCK_ALL");
@@ -1732,7 +1795,11 @@ document.querySelectorAll(".tk-op").forEach((btn) => {
       if (op === "b64dec") out.textContent = decodeURIComponent(escape(atob(raw)));
       else if (op === "b64enc") out.textContent = btoa(unescape(encodeURIComponent(raw)));
       else if (op === "urldec") out.textContent = decodeURIComponent(raw);
-      else if (op === "urlenc") out.textContent = Array.from(raw).map((c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).join("");
+      else if (op === "urlenc") {
+        const std = encodeURIComponent(raw);
+        const fullHex = Array.from(raw).map((c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")).join("");
+        out.textContent = `Standard URL Encoded: ${std}\nFull %XX Hex Bytes:   ${fullHex}`;
+      }
       else if (op === "hexdec") {
         const clean = raw.replace(/[^0-9a-fA-F]/g, "");
         let str = "";
@@ -1810,7 +1877,7 @@ function renderSkillsAndBadges() {
     { icon: "⚡", title: "First Solve", ok: solvedTotal >= 1 },
     { icon: "🧠", title: "5 Classes Clear", ok: solvedTotal >= 5 },
     { icon: "🦊", title: "Burp Specialist", ok: solvedNums.some((n) => n % 6 === 2 || n % 6 === 4) },
-    { icon: "💻", title: "Kali Operator", ok: solvedNums.some((n) => n >= 5) },
+    { icon: "💻", title: "Kali Operator", ok: solvedNums.filter((n) => n % 6 !== 2 && n % 6 !== 4).length >= 2 },
     { icon: "💎", title: "150+ XP Bank", ok: (serverState.xp || 0) >= 150 },
     { icon: "🏁", title: "Track 1 Complete", ok: solvedTotal >= 20 },
     { icon: "🛡", title: "50 Milestone", ok: solvedTotal >= 50 },
@@ -2193,6 +2260,13 @@ function renderRoadmapGrid() {
         pushAIMessage(`Complete previous classes first to unlock Track ${Math.ceil(targetNum / 20)}!`, "warn");
         return;
       }
+      // Reset sidebar filters so the class list never goes empty when jumping from Roadmap!
+      uiFilter.tier = "all";
+      uiFilter.track = "all";
+      uiFilter.search = "";
+      document.getElementById("track-select").value = "all";
+      document.getElementById("search-input").value = "";
+      document.querySelectorAll(".tier-btn").forEach((b) => b.classList.toggle("active", b.dataset.tier === "all"));
       await selectMission(targetNum, true);
     });
   });
