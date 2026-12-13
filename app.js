@@ -520,14 +520,10 @@ function renderHUDHeader() {
     dotsEl.appendChild(d);
   });
 
-  document.getElementById("laptop-task-heading").textContent = `Class #${m.code} Hands-On Verification (${m.challengeMode})`;
-  document.getElementById("laptop-task-desc").textContent = m.challengePrompt;
-  document.getElementById("challenge-url-box").textContent =
-    m.toolKind === "burp" ? `Burp Repeater Target: /api/challenge/${m.num}` : `Kali Workspace: ~/kratius-workspace (Class #${m.code})`;
-  document.getElementById("challenge-method-box").textContent = m.challengePrompt;
-
   renderLaptopWidget();
+  if (typeof updatePathRecommendationChip === "function") updatePathRecommendationChip(m);
   if (typeof renderSkillsAndBadges === "function") renderSkillsAndBadges();
+  if (typeof renderRoadmapGrid === "function") renderRoadmapGrid();
   if (typeof loadCurrentClassNote === "function") loadCurrentClassNote();
 }
 
@@ -1660,6 +1656,7 @@ function setMobileScreen(target) {
   } else {
     workP.classList.add("mobile-view-active");
     if (target === "toolkit") activateStageTab("toolkit");
+    else if (target === "arena") activateStageTab("arena");
     else if (target === "skills") {
       renderSkillsAndBadges();
       activateStageTab("skills");
@@ -1996,6 +1993,401 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 
+// 11. Public Multi-Learner Profile, Career Path & Cross-Device Save Code Sync
+const PROFILE_KEY = "kratius_public_profile_v7";
+const HOF_KEY = "kratius_ctf_hof_v7";
+
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return { name: "Cyber Trainee", avatar: "🛡", path: "Full-Stack Cyber", onboarded: false };
+}
+
+function saveProfile(p) {
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+}
+
+function applyProfileToUI() {
+  const p = loadProfile();
+  const cEl = document.getElementById("learner-callsign");
+  const aEl = document.getElementById("learner-avatar");
+  const pEl = document.getElementById("learner-path-label");
+  const certName = document.getElementById("cert-student-name");
+  if (cEl) cEl.textContent = p.name || "Cyber Trainee";
+  if (aEl) aEl.textContent = p.avatar || "🛡";
+  if (pEl) pEl.textContent = `Path: ${p.path || "Full-Stack Cyber"}`;
+  if (certName) certName.textContent = p.name || "Cyber Trainee";
+  updatePathRecommendationChip(getMission());
+}
+
+function updatePathRecommendationChip(m) {
+  const chip = document.getElementById("path-rec-chip");
+  if (!chip || !m) return;
+  const p = loadProfile();
+  const map = {
+    "SOC & Blue Team": [1, 2, 9, 10, 14, 15],
+    "AppSec & Bug Bounty": [1, 3, 4, 5, 6, 7, 8, 15],
+    "Cloud & Zero-Trust": [2, 8, 10, 11, 12, 13, 15]
+  };
+  const tracks = map[p.path];
+  chip.style.display = tracks && tracks.includes(m.trackId) ? "inline-block" : "none";
+}
+
+function openProfileModal() {
+  const p = loadProfile();
+  document.getElementById("prof-name-input").value = p.name === "Cyber Trainee" ? "" : p.name;
+  document.getElementById("prof-path-select").value = p.path || "Full-Stack Cyber";
+  document.querySelectorAll(".av-choice").forEach((b) => b.classList.toggle("active", b.dataset.av === p.avatar));
+  document.getElementById("profile-modal").classList.add("show");
+}
+
+document.getElementById("open-profile-btn").addEventListener("click", openProfileModal);
+document.getElementById("sync-progress-btn").addEventListener("click", openProfileModal);
+document.getElementById("edit-cert-name-btn").addEventListener("click", openProfileModal);
+document.getElementById("close-profile-btn").addEventListener("click", () => {
+  document.getElementById("profile-modal").classList.remove("show");
+});
+
+document.querySelectorAll(".av-choice").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".av-choice").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+  });
+});
+
+document.getElementById("save-profile-btn").addEventListener("click", () => {
+  const activeAv = document.querySelector(".av-choice.active");
+  const cleanName = document.getElementById("prof-name-input").value.trim() || "Cyber Trainee";
+  const pathVal = document.getElementById("prof-path-select").value;
+  saveProfile({
+    name: cleanName,
+    avatar: activeAv ? activeAv.dataset.av : "🛡",
+    path: pathVal,
+    onboarded: true
+  });
+  applyProfileToUI();
+  renderSkillsAndBadges();
+  document.getElementById("profile-modal").classList.remove("show");
+  pushAIMessage(`✓ Profile updated (${cleanName} • ${pathVal})!`, "event");
+});
+
+// Cross-Device Portable Save Code (Checksummed Base64 Bundle)
+function checksumStr(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).toUpperCase();
+}
+
+document.getElementById("export-sync-btn").addEventListener("click", async () => {
+  const bundle = JSON.stringify({
+    profile: loadProfile(),
+    notes: getAllNotes(),
+    staticDb: isStaticHosted ? loadStaticDb() : {
+      unlockedMax: serverState.unlockedMax,
+      activeNum: serverState.activeNum,
+      xp: serverState.xp,
+      solved: serverState.solved,
+      steps: serverState.steps
+    }
+  });
+  const b64 = btoa(unescape(encodeURIComponent(bundle)));
+  const code = `KSLSYNC.${b64}.${checksumStr(b64)}`;
+  document.getElementById("sync-code-input").value = code;
+  try {
+    await navigator.clipboard.writeText(code);
+    pushAIMessage("📋 Copied your portable Save Code! Paste it on any phone or laptop to sync your progress.", "event");
+  } catch (_) {
+    pushAIMessage("Save Code generated in the box—select and copy it to move devices!", "event");
+  }
+});
+
+document.getElementById("import-sync-btn").addEventListener("click", async () => {
+  const raw = document.getElementById("sync-code-input").value.trim();
+  const parts = raw.split(".");
+  if (parts.length !== 3 || parts[0] !== "KSLSYNC" || checksumStr(parts[1]) !== parts[2]) {
+    alert("Invalid or corrupted Kratius Save Code! Make sure you copied the entire KSLSYNC... string.");
+    return;
+  }
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(parts[1]))));
+    if (data.profile) saveProfile(data.profile);
+    if (data.notes) localStorage.setItem(NOTES_KEY, JSON.stringify(data.notes));
+    if (data.staticDb) {
+      const cur = loadStaticDb();
+      saveStaticDb({ ...cur, ...data.staticDb });
+    }
+    document.getElementById("profile-modal").classList.remove("show");
+    await boot();
+    pushAIMessage("🔄 Device Sync Complete! Progress, profile, and notes restored.", "event");
+  } catch (_) {
+    alert("Could not parse Save Code.");
+  }
+});
+
+// 12. Visual 15-Track Career Roadmap & Multi-OS Open-Source Lab Guide
+const OS_GUIDES = {
+  win: `Windows 10/11 + WSL Kali Setup:
+1. Open PowerShell -> wsl --install -d kali-linux
+2. Install Burp Suite Community & route a dedicated Chrome profile to 127.0.0.1:8080
+3. Optional local targets: docker compose up -d (binds safely to 127.0.0.1 only!)`,
+  mac: `macOS (Apple Silicon / Intel) Setup:
+1. Use built-in Terminal / iTerm2 (curl, grep, chmod, ssh included out of the box!)
+2. Install Burp Suite Community (macOS ARM64/x64) -> Proxy Listener 127.0.0.1:8080
+3. Optional local targets via OrbStack or Docker Desktop: docker compose up -d`,
+  linux: `Ubuntu / Debian / Kali / Fedora Setup:
+1. Native bash/zsh terminal already includes curl, ss, grep, chmod, sha256sum!
+2. Launch Burp Suite Community & Chromium with --proxy-server="http://127.0.0.1:8080"
+3. Optional local targets: docker compose up -d`,
+  mobile: `iPhone / iPad / Android Phone Mode:
+• Zero external installation needed!
+• All 300 classes, the Linux Terminal simulator, Burp Repeater editor, Cyber Toolkit, and CTF Exams run 100% inside your mobile browser.
+• Tap Share -> 'Add to Home Screen' to install Kratius Lab as a full-screen offline-ready app!`
+};
+
+function renderOsGuide(osKey = "win") {
+  const box = document.getElementById("os-setup-guide");
+  if (box) box.textContent = OS_GUIDES[osKey] || OS_GUIDES.win;
+}
+document.querySelectorAll(".os-tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".os-tab-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderOsGuide(btn.dataset.os);
+  });
+});
+
+function renderRoadmapGrid() {
+  const grid = document.getElementById("roadmap-tracks-grid");
+  if (!grid) return;
+  const solvedMap = serverState.solved || {};
+  const cards = [];
+  for (let t = 1; t <= 15; t++) {
+    const startNum = (t - 1) * 20 + 1;
+    const firstM = getMissionByNum(startNum);
+    let doneInTrack = 0;
+    for (let n = startNum; n < startNum + 20; n++) {
+      if (solvedMap[String(n)]) doneInTrack++;
+    }
+    const unlocked = isUnlocked(startNum);
+    cards.push(`
+      <div class="roadmap-card ${unlocked ? "" : "rm-locked"}" data-jump="${startNum}">
+        <div style="display:flex; justify-content:space-between; font-size:0.68rem; color:var(--muted);">
+          <span>${firstM.level}</span>
+          <span>${unlocked ? `${doneInTrack}/20` : "🔒 Locked"}</span>
+        </div>
+        <strong style="display:block; margin:0.2rem 0; color:var(--cyan);">${firstM.trackName}</strong>
+        <div class="skill-track"><div class="skill-fill" style="width:${Math.round((doneInTrack / 20) * 100)}%"></div></div>
+      </div>
+    `);
+  }
+  grid.innerHTML = cards.join("");
+  grid.querySelectorAll(".roadmap-card").forEach((card) => {
+    card.addEventListener("click", async () => {
+      const targetNum = Number(card.dataset.jump);
+      if (!isUnlocked(targetNum)) {
+        pushAIMessage(`Complete previous classes first to unlock Track ${Math.ceil(targetNum / 20)}!`, "warn");
+        return;
+      }
+      await selectMission(targetNum, true);
+    });
+  });
+}
+
+// 13. Plain-English Zero-Jargon Cyber Glossary (For True Beginners!)
+const CYBER_GLOSSARY = [
+  ["HTTP & HTTPS", "The language browsers and servers speak. HTTPS wraps it in a TLS encrypted tunnel so eavesdroppers on Wi-Fi can't read it."],
+  ["IP Address & Port", "An IP is like a building's street address (127.0.0.1 = your own machine); a Port (like :8090 or :443) is the specific apartment door."],
+  ["HTTP Header", "Extra sticky-notes attached to the top of a web request or response carrying cookies, content types, and security rules."],
+  ["GET vs POST", "GET asks to fetch a page (parameters show in the URL); POST submits data inside a separate body so secrets stay out of URLs."],
+  ["Base64 Encoding", "Translates data into plain A-Z/0-9 letters for safe travel. Anyone can decode it without a key—it is NOT encryption!"],
+  ["SHA-256 Hashing", "A one-way digital fingerprint. Changing even one letter produces a completely different hash, proving file integrity."],
+  ["Proxy (Burp Suite)", "Sits safely between your browser and a local target app so you can read and test raw HTTP requests line by line."],
+  ["Cookie & Session", "Because HTTP forgets who you are after each click, the server hands your browser a random Session ID cookie badge."],
+  ["HttpOnly & Secure Flags", "HttpOnly hides cookies from browser JavaScript; Secure ensures cookies only travel over encrypted HTTPS."],
+  ["SameSite & CSRF", "Stops a malicious tab from tricking your browser into silently submitting actions to another site where you're logged in."],
+  ["XSS (Output Encoding)", "Happens when untrusted text is echoed as raw HTML code. Escaping '<' into '&lt;' neutralizes it into harmless text."],
+  ["IDOR / BOLA", "Changing '/invoice/101' to '/invoice/102' and seeing someone else's data because the server forgot to verify record ownership."],
+  ["SQL Parameterization (?)", "Pre-compiles the database SQL command first and binds user input strictly as literal data so input can never become SQL code."],
+  ["JWT (JSON Web Token)", "A 3-part signed API passport (Header.Payload.Signature). Servers must strictly verify the signature and reject 'alg: none'."],
+  ["CORS Policy", "Controls which external websites are allowed to read API responses from a user's browser."],
+  ["chmod 600", "Linux permission locking a sensitive file (like an SSH private key) to Owner Read+Write only (-rw-------)."],
+  ["HSTS", "Tells browsers to ONLY connect via HTTPS and never downgrade to unencrypted HTTP."],
+  ["SSRF", "Tricking a backend server into fetching internal private network addresses (like 127.0.0.1 or cloud metadata)."],
+  ["PKCE (OAuth2)", "Protects login authorization codes with a one-time cryptographic proof so intercepted codes can't be redeemed."],
+  ["Zero-Trust Architecture", "Never assuming a request is safe just because it came from inside the internal network—verify identity on every hop."]
+];
+
+function renderGlossary(filterText = "") {
+  const box = document.getElementById("glossary-list");
+  if (!box) return;
+  const q = filterText.toLowerCase().trim();
+  const matches = CYBER_GLOSSARY.filter(([term, desc]) => !q || term.toLowerCase().includes(q) || desc.toLowerCase().includes(q));
+  box.innerHTML = matches
+    .map(([term, desc]) => `<div class="glossary-item"><strong>${term}</strong><span>${desc}</span></div>`)
+    .join("");
+}
+document.getElementById("glossary-search").addEventListener("input", (e) => renderGlossary(e.target.value));
+
+// 14. Timed CTF Exam Arena + Personal Best Hall of Fame + Share Progress
+const ARENA_BANK = {
+  Beginner: [
+    { q: "A developer encodes user roles in Base64 inside a header with no signature. Is it tamper-proof?", opts: ["Yes, Base64 requires a 256-bit key", "No, Base64 is public encoding that anyone can decode and modify", "Only over HTTP"], ans: 1 },
+    { q: "Which Linux command restricts 'id_rsa.key' so ONLY the file owner can read and write it?", opts: ["chmod 777 id_rsa.key", "chmod 644 id_rsa.key", "chmod 600 id_rsa.key"], ans: 2 },
+    { q: "What status code indicates the HTTP verb (e.g. GET instead of POST) is not allowed by the endpoint?", opts: ["200 OK", "405 Method Not Allowed", "301 Moved Permanently"], ans: 1 },
+    { q: "Which cookie attribute blocks client-side scripts from accessing session cookies via document.cookie?", opts: ["HttpOnly", "ETag", "User-Agent"], ans: 0 },
+    { q: "What is the safest way to insert untrusted plain text into a DOM element in JavaScript?", opts: ["element.innerHTML = input", "eval(input)", "element.textContent = input"], ans: 2 }
+  ],
+  Intermediate: [
+    { q: "An API fetches '/api/orders/505' after checking login, without checking order.userId === session.userId. What flaw is this?", opts: ["Broken Object-Level Authorization (IDOR)", "TLS Downgrade", "DNS Rebinding"], ans: 0 },
+    { q: "Which database pattern reliably prevents SQL Injection across user-supplied search strings?", opts: ["Stripping single quotes manually", "Prepared statements with '?' parameter binding", "Checking input length in CSS"], ans: 1 },
+    { q: "Why is 'Access-Control-Allow-Origin: [Reflect Any Origin]' combined with 'Allow-Credentials: true' dangerous?", opts: ["It breaks CSS fonts", "Any untrusted website visited by the user can read their authenticated API data", "It disables HTTPS"], ans: 1 },
+    { q: "An incoming JWT has header { \"alg\": \"none\" } and an empty signature. How must the API gateway respond?", opts: ["Accept if 'exp' is in the future", "Reject immediately—hard-pin allowed cryptographic algorithms on the server", "Decode Base64 twice"], ans: 1 },
+    { q: "Which response header stops browsers from MIME-sniffing a non-script upload into executable HTML/JS?", opts: ["X-Content-Type-Options: nosniff", "Referer", "Accept-Encoding: gzip"], ans: 0 }
+  ],
+  Master: [
+    { q: "In Zero-Trust service-to-service communication, how do microservices mutually prove workload identity?", opts: ["Trusting any internal 10.x.x.x IP", "Mutual TLS (mTLS) with short-lived workload certificates", "Hardcoded shared Basic Auth header"], ans: 1 },
+    { q: "Which OAuth2 extension binds authorization codes to the client that initiated the flow?", opts: ["PKCE (code_challenge & code_verifier)", "Plain implicit grant", "Wildcard redirect_uri"], ans: 0 },
+    { q: "In Node.js, why is child_process.execFile(bin, [userArg]) safer than child_process.exec(bin + ' ' + userArg)?", opts: ["execFile runs faster CSS", "execFile passes arguments as an array directly without invoking a command shell interpreter", "exec encrypts stdout"], ans: 1 },
+    { q: "How should an API defend against SSRF in a webhook preview fetcher?", opts: ["Enforce strict outbound domain allowlisting and block loopback/private/cloud-metadata IP ranges after DNS resolution", "Check that URL starts with http", "Base64-encode the URL"], ans: 0 },
+    { q: "What happens in OAuth refresh-token rotation if an already-used refresh token is replayed?", opts: ["Issue two tokens", "Detect token theft and immediately revoke the entire active refresh-token family", "Extend lifetime by 30 days"], ans: 1 }
+  ]
+};
+
+let arenaTimer = null;
+let arenaState = null;
+
+function renderHallOfFame() {
+  const el = document.getElementById("hall-of-fame-list");
+  if (!el) return;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(HOF_KEY) || "[]"); } catch (_) {}
+  if (!list.length) {
+    el.textContent = "Complete any CTF Exam on the left to record your official timed rank!";
+    return;
+  }
+  el.textContent = list
+    .slice(0, 6)
+    .map((r, i) => `#${i + 1} [${r.tier}] ${r.name} — ${r.score}/5 (${r.timeLeft}s left) • ${r.date}`)
+    .join("\n");
+}
+
+function stopArenaClock() {
+  if (arenaTimer) clearInterval(arenaTimer);
+  arenaTimer = null;
+}
+
+function renderArenaQuestion() {
+  if (!arenaState) return;
+  const item = arenaState.questions[arenaState.idx];
+  document.getElementById("arena-progress-label").textContent = `${arenaState.tier} Exam — Scenario ${arenaState.idx + 1} / ${arenaState.questions.length}`;
+  document.getElementById("arena-q-text").textContent = item.q;
+  const box = document.getElementById("arena-q-opts");
+  box.innerHTML = "";
+  item.opts.forEach((txt, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "choice-btn";
+    b.textContent = txt;
+    b.addEventListener("click", async () => {
+      if (i === item.ans) arenaState.score++;
+      arenaState.idx++;
+      if (arenaState.idx >= arenaState.questions.length) {
+        await finishArenaExam();
+      } else {
+        renderArenaQuestion();
+      }
+    });
+    box.appendChild(b);
+  });
+}
+
+async function finishArenaExam() {
+  stopArenaClock();
+  document.getElementById("arena-active").style.display = "none";
+  document.getElementById("arena-lobby").style.display = "block";
+  const resEl = document.getElementById("arena-result");
+  resEl.style.display = "block";
+
+  const passed = arenaState.score >= 4;
+  if (passed) {
+    if (isStaticHosted) {
+      const sdb = loadStaticDb();
+      sdb.xp += 40;
+      saveStaticDb(sdb);
+    } else {
+      await fetch("/api/bonus-drill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passed: true }) });
+      await fetch("/api/bonus-drill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passed: true }) });
+    }
+    await apiGetState();
+    renderHUDHeader();
+    playUiChime("win");
+  }
+
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(HOF_KEY) || "[]"); } catch (_) {}
+  list.unshift({
+    name: loadProfile().name,
+    tier: arenaState.tier,
+    score: arenaState.score,
+    timeLeft: arenaState.seconds,
+    date: new Date().toISOString().slice(0, 10)
+  });
+  localStorage.setItem(HOF_KEY, JSON.stringify(list.slice(0, 12)));
+  renderHallOfFame();
+
+  resEl.textContent = passed
+    ? `🏆 EXAM PASSED (${arenaState.score}/5 with ${arenaState.seconds}s remaining)! Earned Bonus XP & recorded on Hall of Fame!`
+    : `Scored ${arenaState.score}/5 — review the Cyber Dictionary in 🛠 Toolkit and try again for 4/5+!`;
+}
+
+document.querySelectorAll(".start-arena-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    stopArenaClock();
+    const tier = btn.dataset.tier;
+    arenaState = { tier, questions: ARENA_BANK[tier], idx: 0, score: 0, seconds: 150 };
+    document.getElementById("arena-lobby").style.display = "none";
+    document.getElementById("arena-result").style.display = "none";
+    document.getElementById("arena-active").style.display = "block";
+    renderArenaQuestion();
+    arenaTimer = setInterval(() => {
+      arenaState.seconds--;
+      const mm = String(Math.floor(Math.max(0, arenaState.seconds) / 60)).padStart(2, "0");
+      const ss = String(Math.max(0, arenaState.seconds) % 60).padStart(2, "0");
+      document.getElementById("arena-timer-pill").textContent = `⏱ ${mm}:${ss}`;
+      if (arenaState.seconds <= 0) finishArenaExam();
+    }, 1000);
+  });
+});
+
+document.getElementById("share-progress-btn").addEventListener("click", async () => {
+  const p = loadProfile();
+  const solvedTotal = getSolvedCount();
+  const shareText = `${p.avatar} ${p.name} is training on Kratius Security Lab (${solvedTotal}/300 Classes Verified • ${serverState.xp || 0} XP • Path: ${p.path})! Join free: ${window.location.href}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Kratius Security Lab", text: shareText, url: window.location.href });
+      return;
+    } catch (_) {}
+  }
+  try {
+    await navigator.clipboard.writeText(shareText);
+    pushAIMessage("📣 Share card copied to clipboard—post it anywhere to invite friends!", "event");
+  } catch (_) {}
+});
+
+// Keyboard shortcut '/' to search 300 classes quickly
+window.addEventListener("keydown", (e) => {
+  if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+    e.preventDefault();
+    document.getElementById("search-input").focus();
+  }
+});
+
 setInterval(async () => {
   if (demoRunning) return;
   try {
@@ -2009,19 +2401,24 @@ async function boot() {
   updateDailyStreak();
   initNeuralVoiceStatus();
   await apiGetState();
+  applyProfileToUI();
   document.getElementById("term-output").innerHTML = "";
-  writeTerm("Kratius Kali CLI ready — Type commands by hand (copy & paste disabled!).");
+  writeTerm("Kratius Academy CLI ready — Type commands by hand (copy & paste disabled!).");
   renderMissionNav();
   renderHUDHeader();
   renderHandsOnToolPane();
   renderSimulator();
   updateChmodCalc();
+  renderGlossary();
+  renderOsGuide(/Mac/i.test(navigator.platform) ? "mac" : /Linux/i.test(navigator.platform) ? "linux" : /Android|iPhone|iPad/i.test(navigator.userAgent) ? "mobile" : "win");
+  renderRoadmapGrid();
+  renderHallOfFame();
   renderSkillsAndBadges();
   loadCurrentClassNote();
   const cur = getMission();
   setSubtitle(`Class #${cur.code} (${MECHANIC_LABELS[cur.mechanic]}): Solve the puzzle first, then complete ${cur.challengeMode}!`, false);
   pushAIMessage(
-    "Welcome! Explore the new 🛠 Toolkit, 🏆 Skills & Certificates, 📝 Notes, and ⚡ +15 XP Brain Drill—fully optimized for phones, tablets, and desktops!",
+    "Welcome to Kratius Open Cyber Academy! Click your profile card on the top-left to set your Callsign, Career Track, or sync across Phone & Laptop—and try the new ⚔️ CTF Exam, 🗺 Career Roadmap, and 📖 Plain-English Cyber Dictionary!",
     "ai"
   );
 }

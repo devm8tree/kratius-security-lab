@@ -808,3 +808,107 @@ body {
     background: #fff !important;
   }
 }
+
+/* =========================================================================
+   PUBLIC MULTI-LEARNER ACADEMY EXTENSIONS (PROFILE, ROADMAP, GLOSSARY, CTF)
+   ========================================================================= */
+.profile-widget {
+  cursor: pointer;
+  transition: border-color 0.18s, transform 0.14s;
+}
+.profile-widget:hover {
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+}
+.path-sub-badge {
+  font-size: 0.66rem;
+  color: var(--emerald) !important;
+  font-weight: 600;
+  margin-top: 0.1rem;
+}
+.cyber-chip.rec-chip {
+  background: rgba(245, 158, 11, 0.18);
+  color: var(--amber);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.avatar-picker-row {
+  display: flex;
+  gap: 0.45rem;
+  margin-bottom: 0.7rem;
+  flex-wrap: wrap;
+}
+.av-choice {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.av-choice.active {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.22);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.4);
+}
+
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.5rem;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.roadmap-card {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0.55rem 0.68rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.roadmap-card:hover {
+  border-color: var(--cyan);
+}
+.roadmap-card.rm-locked {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.glossary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 295px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.glossary-item {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.glossary-item strong {
+  color: var(--cyan);
+  display: block;
+  margin-bottom: 0.12rem;
+}
+
+.cert-awarded {
+  font-size: 0.63rem;
+  letter-spacing: 0.14em;
+  color: #94a3b8;
+  margin-bottom: 0.15rem;
+}
+.cert-name {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #fef3c7;
+  margin-bottom: 0.35rem;
+}

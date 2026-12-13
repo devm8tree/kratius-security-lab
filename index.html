@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#050814" />
+  <meta name="description" content="Kratius Security Lab — Free Interactive 300-Class Cybersecurity Academy from Beginner to Master Class with AI Mentor, Kali/Burp Simulators, CTF Arena & Certificates." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Kratius Security Lab — 300 Smart Thinking Classes</title>
+  <title>Kratius Security Lab — Interactive 300-Class Cybersecurity Academy</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
@@ -14,25 +15,27 @@
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
-    <!-- LEFT: 300-CLASS SEQUENTIAL RAIL & DEVICE LINK -->
+    <!-- LEFT: 300-CLASS SEQUENTIAL RAIL & LEARNER PROFILE -->
     <aside class="rail" id="panel-classes" aria-label="Classes Navigation">
       <div class="brand-card">
         <div class="logo-hex">K</div>
         <div style="flex:1; min-width:0;">
           <h1>KRATIUS LAB</h1>
-          <span class="tag-live">300 SMART CLASSES</span>
+          <span class="tag-live">OPEN CYBER ACADEMY</span>
         </div>
         <button id="theme-toggle-btn" class="icon-btn" type="button" title="Switch Dark / Daylight Theme">🌙</button>
       </div>
 
-      <div class="profile-widget">
-        <div class="avatar-ring">★</div>
+      <!-- PERSONALIZED LEARNER CARD (CLICK TO CUSTOMIZE PROFILE / SYNC DEVICES) -->
+      <div class="profile-widget" id="open-profile-btn" role="button" tabindex="0" title="Customize your learner profile, career path, or sync devices">
+        <div class="avatar-ring" id="learner-avatar">🛡</div>
         <div class="profile-meta" style="flex:1; min-width:0;">
           <div class="profile-row-top">
-            <strong>Cyber Trainee</strong>
+            <strong id="learner-callsign">Cyber Trainee</strong>
             <span id="streak-badge" class="streak-pill" title="Daily active study streak">🔥 1d</span>
           </div>
           <span id="xp-display">0 XP • 1 / 300 Unlocked</span>
+          <span id="learner-path-label" class="path-sub-badge">Path: Full-Stack Cyber</span>
         </div>
       </div>
 
@@ -42,16 +45,17 @@
 
       <div class="quick-utility-bar">
         <button id="open-drill-btn" type="button" class="utility-pill">⚡ +15 XP Drill</button>
-        <button id="install-pwa-btn" type="button" class="utility-pill" style="display:none;">📲 Install App</button>
+        <button id="sync-progress-btn" type="button" class="utility-pill" title="Transfer progress between phone &amp; laptop">🔄 Sync / Profile</button>
+        <button id="install-pwa-btn" type="button" class="utility-pill" style="display:none;">📲 App</button>
       </div>
 
       <div class="laptop-card">
         <div class="laptop-card-top">
           <span class="laptop-dot"></span>
-          <strong id="laptop-host">Device Connected</strong>
+          <strong id="laptop-host">Browser Sandbox Ready</strong>
         </div>
-        <div id="laptop-specs" class="laptop-sub">Kali • Chrome • Burp Ready</div>
-        <div id="laptop-signal" class="laptop-signal">Ready for challenge activity...</div>
+        <div id="laptop-specs" class="laptop-sub">Works on Phone, Tablet &amp; Desktop</div>
+        <div id="laptop-signal" class="laptop-signal">All 300 labs playable right in browser!</div>
       </div>
 
       <div class="tier-tabs">
@@ -65,7 +69,7 @@
         <select id="track-select" class="cyber-select" aria-label="Filter by Track">
           <option value="all">All 15 Tracks (300 Classes)</option>
           <option value="1">T1: HTTP &amp; Burp (1–20)</option>
-          <option value="2">T2: WSL Kali CLI (21–40)</option>
+          <option value="2">T2: Linux &amp; Kali CLI (21–40)</option>
           <option value="3">T3: Juice Shop Routes (41–60)</option>
           <option value="4">T4: DVWA Encoding (61–80)</option>
           <option value="5">T5: Cookies &amp; Auth (81–100)</option>
@@ -85,7 +89,7 @@
 
       <nav id="mission-nav" class="mission-nav"></nav>
 
-      <button id="reset-btn" class="ghost-btn">Reset Session</button>
+      <button id="reset-btn" class="ghost-btn">Reset Current Profile</button>
     </aside>
 
     <!-- CENTER: INTERACTIVE CYBER WORKBENCH -->
@@ -95,7 +99,8 @@
           <div class="chip-row">
             <span id="mission-level" class="cyber-chip">Beginner</span>
             <span id="mission-mechanic" class="cyber-chip tool-badge">Puzzle</span>
-            <span id="mission-tool" class="cyber-chip subtle">💻 WSL Kali</span>
+            <span id="mission-tool" class="cyber-chip subtle">💻 Linux CLI</span>
+            <span id="path-rec-chip" class="cyber-chip rec-chip" style="display:none;">⭐ Matches Your Path</span>
           </div>
           <h2 id="mission-title">Loading Class...</h2>
         </div>
@@ -133,11 +138,12 @@
       <section class="sim-stage">
         <div class="stage-tabs" role="tablist">
           <button class="stage-tab active" data-tab="sim" id="tab-btn-sim">1. Puzzle</button>
-          <button class="stage-tab" data-tab="terminal" id="tab-btn-terminal">2. Kali / Burp</button>
-          <button class="stage-tab" data-tab="toolkit" id="tab-btn-toolkit">🛠 Toolkit</button>
+          <button class="stage-tab" data-tab="terminal" id="tab-btn-terminal">2. Hands-On Tool</button>
+          <button class="stage-tab" data-tab="arena" id="tab-btn-arena">⚔️ CTF Exam</button>
+          <button class="stage-tab" data-tab="roadmap" id="tab-btn-roadmap">🗺 Roadmap &amp; Labs</button>
+          <button class="stage-tab" data-tab="toolkit" id="tab-btn-toolkit">🛠 Toolkit &amp; Glossary</button>
           <button class="stage-tab" data-tab="skills" id="tab-btn-skills">🏆 Skills &amp; Cert</button>
           <button class="stage-tab" data-tab="notes" id="tab-btn-notes">📝 Notes</button>
-          <button class="stage-tab" data-tab="laptop" id="tab-btn-laptop">💻 Laptop Guide</button>
         </div>
 
         <!-- TAB 1: PUZZLE -->
@@ -148,10 +154,9 @@
           <div id="kali-tool-view" class="terminal-window">
             <div class="term-header">
               <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
-              <span class="term-title">kali@wsl:~/kratius — ✍️ Type By Hand (Paste Disabled)</span>
+              <span class="term-title">kali@kratius-academy:~/workspace — ✍️ Type By Hand (Paste Disabled)</span>
             </div>
             <div id="term-output" class="term-output no-copy"></div>
-            <!-- TOUCH-FRIENDLY SINGLE SYMBOL KEY BAR FOR PHONES & TABLETS (STILL TYPE-BY-HAND!) -->
             <div class="symbol-key-strip" aria-label="Touch symbol keys">
               <span class="sym-hint">Touch Keys:</span>
               <button type="button" class="sym-key" data-ch="-">-</button>
@@ -164,13 +169,12 @@
               <button type="button" class="sym-key" data-ch="=">=</button>
             </div>
             <form id="term-form" class="term-input-row">
-              <span class="prompt no-copy">kali@wsl:~$</span>
+              <span class="prompt no-copy">kali@lab:~$</span>
               <input id="term-input" type="text" placeholder="Type command by hand..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
               <button type="submit" class="term-run-btn">Run</button>
             </form>
           </div>
 
-          <!-- BURP SUITE REPEATER VIEW -->
           <div id="burp-tool-view" class="sim-grid" style="display: none;">
             <div class="sim-box">
               <h4>🦊 Burp Repeater — Raw HTTP Request (Type Edits By Hand)</h4>
@@ -184,12 +188,77 @@
           </div>
         </div>
 
-        <!-- TAB 3: BUILT-IN CYBER ANALYST TOOLKIT (MINI CYBERCHEF + CHMOD CALCULATOR) -->
+        <!-- TAB 3: TIMED CTF EXAM ARENA & HALL OF FAME -->
+        <div id="tab-arena" class="stage-pane">
+          <div class="sim-grid">
+            <div class="sim-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.55rem; flex-wrap:wrap; gap:0.4rem;">
+                <h4 style="margin:0;">⚔️ Timed 5-Scenario CTF Assessment</h4>
+                <span id="arena-timer-pill" class="streak-pill">⏱ 02:30</span>
+              </div>
+              <div id="arena-lobby">
+                <p style="font-size:0.82rem; margin-bottom:0.7rem;">
+                  Test your real-world defensive instincts under pressure! Answer 5 randomized incident &amp; architecture scenarios before the clock runs out to earn <strong>+40 Bonus XP</strong> and rank up on the Hall of Fame.
+                </p>
+                <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                  <button type="button" class="neon-btn start-arena-btn" data-tier="Beginner">▶ Beginner Exam</button>
+                  <button type="button" class="neon-btn secondary start-arena-btn" data-tier="Intermediate">▶ Intermediate Exam</button>
+                  <button type="button" class="neon-btn emerald start-arena-btn" data-tier="Master">👑 Master Architect Exam</button>
+                </div>
+              </div>
+
+              <div id="arena-active" style="display:none;">
+                <div id="arena-progress-label" style="font-size:0.74rem; color:var(--cyan); margin-bottom:0.35rem;">Question 1 / 5</div>
+                <p id="arena-q-text" style="font-size:0.88rem; font-weight:600; margin-bottom:0.65rem;"></p>
+                <div id="arena-q-opts"></div>
+              </div>
+
+              <div id="arena-result" class="puzzle-feedback" style="display:none;"></div>
+            </div>
+
+            <div class="sim-box">
+              <h4>🏆 Personal Best &amp; Shareable Rank Card</h4>
+              <div id="hall-of-fame-list" class="code-view">Complete any CTF Exam on the left to record your official timed rank!</div>
+              <button id="share-progress-btn" type="button" class="neon-btn secondary">📣 Share My Academy Progress</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: VISUAL 15-TRACK ROADMAP & MULTI-OS OPEN-SOURCE LABS -->
+        <div id="tab-roadmap" class="stage-pane">
+          <div class="sim-grid">
+            <div class="sim-box">
+              <h4>🗺 15-Track Career Roadmap (Click Any Unlocked Track)</h4>
+              <div id="roadmap-tracks-grid" class="roadmap-grid"></div>
+            </div>
+            <div class="sim-box">
+              <h4>🐳 Real Open-Source Practice Targets (Multi-OS Setup)</h4>
+              <p style="font-size:0.78rem; margin-bottom:0.55rem;">
+                All 300 classes work 100% right inside your browser on any phone or computer! Want extra practice on full local vulnerable apps on a laptop? Pick your OS:
+              </p>
+              <div class="os-tabs" style="display:flex; gap:0.35rem; margin-bottom:0.5rem;">
+                <button type="button" class="tier-btn os-tab-btn active" data-os="win">Windows / WSL</button>
+                <button type="button" class="tier-btn os-tab-btn" data-os="mac">macOS</button>
+                <button type="button" class="tier-btn os-tab-btn" data-os="linux">Linux</button>
+                <button type="button" class="tier-btn os-tab-btn" data-os="mobile">Phone / Tablet</button>
+              </div>
+              <div id="os-setup-guide" class="code-view"></div>
+              <div class="code-view" style="margin-bottom:0;">Included Open-Source Curriculum References:
+• OWASP Juice Shop (SPA &amp; API Security)
+• OWASP WebGoat (IDOR, Auth &amp; Parameterization)
+• DVWA (Input Handling &amp; Output Encoding)
+• OWASP crAPI (Modern JWT &amp; Microservice Defense)
+• OverTheWire Bandit &amp; CyberChef Foundations</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: TOOLKIT + ZERO-JARGON BEGINNER CYBER GLOSSARY -->
         <div id="tab-toolkit" class="stage-pane">
           <div class="sim-grid">
             <div class="sim-box">
               <h4>🛠 Multi-Decoder, Encoder &amp; SHA-256 Lab</h4>
-              <textarea id="tk-input" class="burp-textarea" rows="4" placeholder="Enter Base64, %XX URL text, Hex, JWT token, or plain string..."></textarea>
+              <textarea id="tk-input" class="burp-textarea" rows="3" placeholder="Enter Base64, %XX URL text, Hex, JWT token, or plain string..."></textarea>
               <div class="tk-btn-grid">
                 <button type="button" class="choice-btn tk-op" data-op="b64dec">Base64 Decode</button>
                 <button type="button" class="choice-btn tk-op" data-op="b64enc">Base64 Encode</button>
@@ -200,60 +269,68 @@
                 <button type="button" class="choice-btn tk-op" data-op="jwt">JWT 3-Part Inspect</button>
                 <button type="button" class="choice-btn tk-op" data-op="sha256">SHA-256 Hash</button>
               </div>
-              <div id="tk-output" class="code-view" style="margin-top:0.55rem;">Output will appear here...</div>
-            </div>
+              <div id="tk-output" class="code-view" style="margin-top:0.5rem;">Output will appear here...</div>
 
-            <div class="sim-box">
-              <h4>🔐 Interactive Linux chmod Permission Calculator</h4>
+              <h4 style="margin-top:0.75rem;">🔐 Linux chmod Calculator</h4>
               <div class="chmod-grid">
                 <div>
                   <strong>Owner</strong>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="0" data-val="4" checked /> Read (4)</label>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="0" data-val="2" checked /> Write (2)</label>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="0" data-val="1" /> Exec (1)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="0" data-val="4" checked /> r(4)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="0" data-val="2" checked /> w(2)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="0" data-val="1" /> x(1)</label>
                 </div>
                 <div>
                   <strong>Group</strong>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="1" data-val="4" /> Read (4)</label>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="1" data-val="2" /> Write (2)</label>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="1" data-val="1" /> Exec (1)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="1" data-val="4" /> r(4)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="1" data-val="2" /> w(2)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="1" data-val="1" /> x(1)</label>
                 </div>
                 <div>
                   <strong>Others</strong>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="2" data-val="4" /> Read (4)</label>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="2" data-val="2" /> Write (2)</label>
-                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="2" data-val="1" /> Exec (1)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="2" data-val="4" /> r(4)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="2" data-val="2" /> w(2)</label>
+                  <label class="cookie-check"><input type="checkbox" class="chmod-cb" data-who="2" data-val="1" /> x(1)</label>
                 </div>
               </div>
-              <div id="chmod-result" class="code-view">chmod 600  →  -rw------- (Private Key Safe ✓)</div>
-              <div class="code-view" style="margin-bottom:0;">Quick HTTP Codes: 200 OK • 301/302 Redirect • 400 Bad Input • 401 Unauthenticated • 403 Forbidden • 405 Wrong Verb • 415 Wrong Content-Type</div>
+              <div id="chmod-result" class="code-view" style="margin-bottom:0;">chmod 600  →  -rw------- (Private Key Safe ✓)</div>
+            </div>
+
+            <div class="sim-box">
+              <h4>📖 Plain-English Cyber Dictionary (Zero Jargon!)</h4>
+              <input id="glossary-search" class="sim-input" type="text" placeholder="Search terms (e.g. Port, Header, JWT, IDOR, CORS, SQL, Cookie)..." />
+              <div id="glossary-list" class="glossary-list"></div>
             </div>
           </div>
         </div>
 
-        <!-- TAB 4: SKILLS RADAR, BADGES & PRINTABLE CERTIFICATE -->
+        <!-- TAB 6: SKILLS RADAR, BADGES & PERSONALIZED PRINTABLE CERTIFICATE -->
         <div id="tab-skills" class="stage-pane">
           <div class="sim-grid">
             <div class="sim-box">
               <h4>📊 6-Domain Cybersecurity Mastery</h4>
               <div id="skill-bars-wrap" class="skill-bars-wrap"></div>
-              <h4 style="margin-top:0.9rem;">🏅 Achievement Medals</h4>
+              <h4 style="margin-top:0.85rem;">🏅 Achievement Medals</h4>
               <div id="badges-grid" class="badges-grid"></div>
             </div>
             <div class="sim-box">
-              <h4>🎓 Live Training Progress Certificate</h4>
+              <h4>🎓 Official Personalized Academy Certificate</h4>
               <div id="cert-preview" class="cert-card">
                 <div class="cert-seal">KRATIUS SECURITY ACADEMY</div>
-                <h3 id="cert-rank-title">Cyber Apprentice</h3>
+                <div class="cert-awarded">PROUDLY PRESENTED TO</div>
+                <div id="cert-student-name" class="cert-name">Cyber Trainee</div>
+                <h3 id="cert-rank-title">★ Cyber Apprentice</h3>
                 <p id="cert-stats-line">0 / 300 Classes Verified • 0 XP Earned</p>
                 <p id="cert-tracks-line" class="cert-sub">Complete Track 1 (20 Classes) to earn your first Track Seal!</p>
               </div>
-              <button id="print-cert-btn" type="button" class="neon-btn emerald" style="margin-top:0.65rem;">🖨 Print / Save Certificate PDF</button>
+              <div style="display:flex; gap:0.5rem; margin-top:0.65rem; flex-wrap:wrap;">
+                <button id="print-cert-btn" type="button" class="neon-btn emerald">🖨 Print / Save Certificate PDF</button>
+                <button id="edit-cert-name-btn" type="button" class="neon-btn secondary">✏️ Set Your Name</button>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- TAB 5: PERSONAL FIELD NOTES (PER-CLASS SAVED STUDY NOTEBOOK) -->
+        <!-- TAB 7: PERSONAL FIELD NOTES -->
         <div id="tab-notes" class="stage-pane">
           <div class="laptop-task-panel">
             <h3 id="notes-heading">📝 Personal Analyst Notebook</h3>
@@ -261,22 +338,6 @@
             <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
               <button id="save-note-btn" type="button" class="neon-btn">💾 Save Class Note</button>
               <button id="export-notes-btn" type="button" class="neon-btn secondary">⬇ Export All Notes (.md)</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 6: REAL LAPTOP CHALLENGE -->
-        <div id="tab-laptop" class="stage-pane">
-          <div class="laptop-task-panel">
-            <h3 id="laptop-task-heading">Your Real Laptop Mission</h3>
-            <p id="laptop-task-desc" class="easy-text"></p>
-            <div class="cmd-card">
-              <span class="cmd-label">Unique Class Target:</span>
-              <code id="challenge-url-box">http://127.0.0.1:8090/api/challenge/1</code>
-            </div>
-            <div class="cmd-card">
-              <span class="cmd-label">Required Method to Think Through:</span>
-              <code id="challenge-method-box">Loading challenge method...</code>
             </div>
           </div>
         </div>
@@ -336,11 +397,11 @@
     <button type="button" class="mob-nav-btn" data-mob="classes">
       <span class="mob-ic">📚</span><span>Classes</span>
     </button>
-    <button type="button" class="mob-nav-btn" data-mob="toolkit">
-      <span class="mob-ic">🛠</span><span>Toolkit</span>
+    <button type="button" class="mob-nav-btn" data-mob="arena">
+      <span class="mob-ic">⚔️</span><span>CTF</span>
     </button>
-    <button type="button" class="mob-nav-btn" data-mob="skills">
-      <span class="mob-ic">🏆</span><span>Skills</span>
+    <button type="button" class="mob-nav-btn" data-mob="toolkit">
+      <span class="mob-ic">🛠</span><span>Tools</span>
     </button>
     <button type="button" class="mob-nav-btn" data-mob="mentor">
       <span class="mob-ic">🤖</span><span>Mentor</span>
@@ -348,7 +409,50 @@
     </button>
   </nav>
 
-  <!-- BONUS XP FLASH DRILL MODAL (EARN +15 XP BY THINKING WHEN XP IS LOW!) -->
+  <!-- LEARNER PROFILE, CAREER PATH & CROSS-DEVICE SYNC MODAL (OPEN TO ANY LEARNER!) -->
+  <div id="profile-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card" style="text-align:left; max-width:530px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 style="color:var(--cyan);">👤 Learner Profile, Career Track &amp; Device Sync</h3>
+        <button type="button" id="close-profile-btn" class="ghost-btn">✕ Close</button>
+      </div>
+
+      <label style="font-size:0.75rem; color:var(--cyan); display:block; margin-bottom:0.25rem;">Your Display Name / Callsign (Appears on Certificate):</label>
+      <input id="prof-name-input" class="sim-input" type="text" maxlength="32" placeholder="e.g. Alex Mercer or CyberExplorer" />
+
+      <label style="font-size:0.75rem; color:var(--cyan); display:block; margin-bottom:0.25rem;">Choose Avatar Emblem:</label>
+      <div id="avatar-picker" class="avatar-picker-row">
+        <button type="button" class="av-choice active" data-av="🛡">🛡</button>
+        <button type="button" class="av-choice" data-av="🦊">🦊</button>
+        <button type="button" class="av-choice" data-av="⚡">⚡</button>
+        <button type="button" class="av-choice" data-av="🦅">🦅</button>
+        <button type="button" class="av-choice" data-av="🐉">🐉</button>
+        <button type="button" class="av-choice" data-av="🛰">🛰</button>
+        <button type="button" class="av-choice" data-av="👑">👑</button>
+      </div>
+
+      <label style="font-size:0.75rem; color:var(--cyan); display:block; margin-bottom:0.25rem;">Choose Your Learning Goal / Career Path:</label>
+      <select id="prof-path-select" class="sim-select">
+        <option value="Full-Stack Cyber">🚀 Full-Stack Cyber Mastery (All 300 Classes)</option>
+        <option value="SOC & Blue Team">🛡 SOC &amp; Blue Team Defender (Logs, Linux, SIEM, Headers)</option>
+        <option value="AppSec & Bug Bounty">🌐 Web AppSec &amp; Bug Hunter (HTTP, Burp, IDOR, SQL, JWTs)</option>
+        <option value="Cloud & Zero-Trust">☁️ Cloud &amp; Zero-Trust Architect (Containers, OAuth2, Code Audit)</option>
+      </select>
+
+      <button type="button" id="save-profile-btn" class="neon-btn emerald" style="width:100%; margin-bottom:0.9rem;">✓ Save My Learner Profile</button>
+
+      <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem;">
+        <strong style="font-size:0.78rem; color:#fde68a; display:block; margin-bottom:0.35rem;">🔄 Move Progress Between Phone &amp; Laptop</strong>
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.45rem;">
+          <button type="button" id="export-sync-btn" class="neon-btn secondary">📋 Copy My Save Code</button>
+          <button type="button" id="import-sync-btn" class="neon-btn">📥 Load Save Code</button>
+        </div>
+        <input id="sync-code-input" class="sim-input" type="text" placeholder="Paste your Kratius Save Code here to restore on another device..." style="margin-bottom:0;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- BONUS XP FLASH DRILL MODAL -->
   <div id="drill-modal" class="celebration-modal" aria-live="polite">
     <div class="celebration-card" style="text-align:left; max-width:500px;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.65rem;">
