@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: kratius-security-lab
+    runtime: node
+    plan: free
+    buildCommand: echo "No build step needed"
+    startCommand: node server.js
+    envVars:
+      - key: KRATIUS_SECRET
+        generateValue: true
+      - key: KRATIUS_INSTRUCTOR_PIN
+        generateValue: true

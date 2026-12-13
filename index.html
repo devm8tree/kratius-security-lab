@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kratius Security Lab — 300 Smart Thinking Classes</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="hud-grid">
+    <!-- LEFT: 300-CLASS SEQUENTIAL RAIL & LAPTOP LINK -->
+    <aside class="rail">
+      <div class="brand-card">
+        <div class="logo-hex">K</div>
+        <div>
+          <h1>KRATIUS LAB</h1>
+          <span class="tag-live">300 SMART CLASSES</span>
+        </div>
+      </div>
+
+      <div class="profile-widget">
+        <div class="avatar-ring">★</div>
+        <div class="profile-meta">
+          <strong>Cyber Trainee</strong>
+          <span id="xp-display">0 XP • 1 / 300 Unlocked</span>
+        </div>
+      </div>
+
+      <div class="xp-bar-wrap">
+        <div id="xp-fill" class="xp-fill"></div>
+      </div>
+
+      <!-- FRIENDLY LAPTOP BRIDGE CARD -->
+      <div class="laptop-card">
+        <div class="laptop-card-top">
+          <span class="laptop-dot"></span>
+          <strong id="laptop-host">Connecting Laptop...</strong>
+        </div>
+        <div id="laptop-specs" class="laptop-sub">WSL Kali • Chrome • Burp Ready</div>
+        <div id="laptop-signal" class="laptop-signal">Waiting for terminal / Burp ping...</div>
+      </div>
+
+      <div class="tier-tabs">
+        <button class="tier-btn active" data-tier="all">All</button>
+        <button class="tier-btn" data-tier="Beginner">Beg</button>
+        <button class="tier-btn" data-tier="Intermediate">Mid</button>
+        <button class="tier-btn master-tab" data-tier="Master Class">👑 Master</button>
+      </div>
+
+      <div class="rail-controls">
+        <select id="track-select" class="cyber-select" aria-label="Filter by Track">
+          <option value="all">All 15 Tracks (300 Classes)</option>
+          <option value="1">T1: HTTP &amp; Burp (1–20)</option>
+          <option value="2">T2: WSL Kali CLI (21–40)</option>
+          <option value="3">T3: Juice Shop Routes (41–60)</option>
+          <option value="4">T4: DVWA Encoding (61–80)</option>
+          <option value="5">T5: Cookies &amp; Auth (81–100)</option>
+          <option value="6">T6: WebGoat IDOR (101–120)</option>
+          <option value="7">T7: SQL Defense (121–140)</option>
+          <option value="8">T8: crAPI &amp; JWTs (141–160)</option>
+          <option value="9">T9: Headers &amp; CORS (161–180)</option>
+          <option value="10">T10: Container Hardening (181–200)</option>
+          <option value="11">👑 M11: Zero-Trust Arch (201–220)</option>
+          <option value="12">👑 M12: OAuth2 &amp; Passkeys (221–240)</option>
+          <option value="13">👑 M13: Code &amp; Supply Chain (241–260)</option>
+          <option value="14">👑 M14: SIEM &amp; Forensics (261–280)</option>
+          <option value="15">👑 M15: Grandmaster Capstone (281–300)</option>
+        </select>
+        <input id="search-input" class="cyber-search" type="text" placeholder="Search 300 classes..." />
+      </div>
+
+      <nav id="mission-nav" class="mission-nav"></nav>
+
+      <button id="reset-btn" class="ghost-btn">Reset Session</button>
+    </aside>
+
+    <!-- CENTER: INTERACTIVE CYBER WORKBENCH -->
+    <main class="workbench">
+      <header class="mission-topbar">
+        <div>
+          <div class="chip-row">
+            <span id="mission-level" class="cyber-chip">Beginner</span>
+            <span id="mission-mechanic" class="cyber-chip tool-badge">Puzzle</span>
+            <span id="mission-tool" class="cyber-chip subtle">💻 WSL Kali + Burp</span>
+          </div>
+          <h2 id="mission-title">Loading Class...</h2>
+        </div>
+
+        <div class="topbar-right">
+          <button id="speak-guide-btn" class="neon-btn secondary" type="button" title="Hear female mentor explain this class briefly">
+            🎙 Explain Class (Voice)
+          </button>
+          <button id="auto-demo-btn" class="demo-btn" type="button">
+            🎬 Auto-Demo Class #1 (Human + Voice)
+          </button>
+          <div class="step-tracker" id="step-dots"></div>
+        </div>
+      </header>
+
+      <!-- CONDITIONAL AI ASSIST OFFER BANNER (APPEARS SOMETIMES ONLY AFTER SHE HAS SOLVED 3+ CLASSES!) -->
+      <div id="assist-offer-bar" class="assist-offer-bar" style="display: none;">
+        <div class="assist-offer-text">
+          <strong>🤖 Mentor Check-In:</strong>
+          <span id="assist-offer-msg">Need a quick hand on this puzzle? I can move the mouse and walk through Steps 1 &amp; 2 with you!</span>
+        </div>
+        <div class="assist-offer-btns">
+          <button id="accept-assist-btn" type="button" class="neon-btn emerald">✨ Yes, Walk Me Through</button>
+          <button id="decline-assist-btn" type="button" class="ghost-btn">💪 Let Me Think!</button>
+        </div>
+      </div>
+
+      <!-- SHORT PLAIN-ENGLISH OBJECTIVE BAR -->
+      <div class="objective-strip">
+        <span class="pulse-icon"></span>
+        <p id="active-step-text">Initializing workbench...</p>
+      </div>
+
+      <!-- WORKBENCH TABS -->
+      <section class="sim-stage">
+        <div class="stage-tabs">
+          <button class="stage-tab active" data-tab="sim" id="tab-btn-sim">1. Smart Thinking Puzzle</button>
+          <button class="stage-tab" data-tab="terminal" id="tab-btn-terminal">2. Hands-On Tool (Kali / Burp)</button>
+          <button class="stage-tab" data-tab="laptop" id="tab-btn-laptop">3. Real Laptop Mission</button>
+        </div>
+
+        <div id="tab-sim" class="stage-pane active"></div>
+
+        <!-- TAB 2: SWITCHES AUTOMATICALLY BETWEEN KALI CLI (TYPE-BY-HAND) AND BURP REPEATER! -->
+        <div id="tab-terminal" class="stage-pane">
+          <!-- KALI CLI VIEW -->
+          <div id="kali-tool-view" class="terminal-window">
+            <div class="term-header">
+              <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+              <span class="term-title">kali@wsl:~/kratius-workspace — ✍️ Type Commands By Hand (Copy/Paste Disabled!)</span>
+            </div>
+            <div id="term-output" class="term-output no-copy"></div>
+            <form id="term-form" class="term-input-row">
+              <span class="prompt no-copy">kali@wsl:~$</span>
+              <input id="term-input" type="text" placeholder="Type your Linux command here by hand (paste disabled)..." autocomplete="off" spellcheck="false" />
+            </form>
+          </div>
+
+          <!-- BURP SUITE REPEATER VIEW (SHOWN ON BURP CLASSES — NO CURL NEEDED!) -->
+          <div id="burp-tool-view" class="sim-grid" style="display: none;">
+            <div class="sim-box">
+              <h4>🦊 Burp Repeater — Raw HTTP Request (Type Edits By Hand)</h4>
+              <textarea id="burp-raw-input" class="burp-textarea" rows="8" spellcheck="false"></textarea>
+              <button id="burp-send-btn" type="button" class="neon-btn">Send Packet in Repeater ➤</button>
+            </div>
+            <div class="sim-box">
+              <h4>Server Raw HTTP Response</h4>
+              <div id="burp-raw-output" class="code-view">Edit the raw HTTP packet on the left and click Send!</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- REAL LAPTOP CHALLENGE TAB (GIVES GOAL, NOT SPOON-FED ANSWER!) -->
+        <div id="tab-laptop" class="stage-pane">
+          <div class="laptop-task-panel">
+            <h3 id="laptop-task-heading">Your Real Laptop Mission</h3>
+            <p id="laptop-task-desc" class="easy-text"></p>
+            <div class="cmd-card">
+              <span class="cmd-label">Unique Class Target Endpoint:</span>
+              <code id="challenge-url-box">http://127.0.0.1:8090/api/challenge/1</code>
+            </div>
+            <div class="cmd-card">
+              <span class="cmd-label">Required Method to Think Through:</span>
+              <code id="challenge-method-box">Loading challenge method...</code>
+            </div>
+            <p class="laptop-note">
+              🧠 <strong>Smart Solving Rule:</strong> Every class uses a different endpoint and method! Repeating Class #001's command on Class #002 won't work—use WSL Kali <code>curl</code> or Burp Repeater matching this class's method to earn your live <code>X-Kratius-Flag</code>!
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM CAPTION BAR -->
+      <div id="subtitle-bar" class="subtitle-bar">
+        <span class="sub-badge" id="voice-name-badge">🎙 MENTOR GUIDE</span>
+        <p id="subtitle-text">Every class uses a fresh method—think through the puzzle, then craft the right request to capture your flag!</p>
+      </div>
+
+      <!-- FLAG SUBMISSION DOCK -->
+      <footer class="flag-dock">
+        <form id="flag-form" class="flag-row">
+          <span class="flag-icon">FLAG</span>
+          <input id="flag-input" type="text" placeholder="Paste live X-Kratius-Flag earned from this class's challenge..." autocomplete="off" required />
+          <button type="submit" id="verify-flag-btn" class="neon-btn">Verify Flag</button>
+          <button type="button" id="config-flag-btn" class="icon-btn" title="Instructor PIN Panel">⚙</button>
+        </form>
+      </footer>
+    </main>
+
+    <!-- RIGHT: KRATIUS LIVE AI COMPANION -->
+    <aside class="ai-panel">
+      <div class="ai-header">
+        <div class="ai-orb-wrap">
+          <div id="ai-orb" class="ai-orb"></div>
+        </div>
+        <div class="ai-title">
+          <strong>Kratius AI Mentor</strong>
+          <span id="ai-state-label">Female Voice Ready</span>
+        </div>
+        <button id="voice-toggle" class="icon-btn" title="Mute / Unmute Guided Voice (Does not read every chat bubble)">🔊</button>
+      </div>
+
+      <div id="ai-feed" class="ai-feed"></div>
+
+      <div class="quick-prompts">
+        <button class="prompt-chip" data-ask="next">What's my goal?</button>
+        <button class="prompt-chip hint-cost-chip" data-ask="hint" id="buy-hint-chip">💡 Use Hint (-20 XP)</button>
+        <button class="prompt-chip" data-ask="why">Why does this work?</button>
+        <button class="prompt-chip" data-ask="burp">Tool tip</button>
+      </div>
+
+      <form id="ai-chat-form" class="ai-input-bar">
+        <input id="ai-chat-input" type="text" placeholder="Ask Kratius AI Mentor anything..." autocomplete="off" />
+        <button type="submit" class="send-btn">➤</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- VIRTUAL HUMAN MOUSE CURSOR -->
+  <div id="virtual-cursor" class="virtual-cursor" aria-hidden="true">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+      <path d="M4 2L20 11L12.5 13.5L9 21L4 2Z" fill="#22d3ee" stroke="#020617" stroke-width="1.8"/>
+    </svg>
+    <span class="cursor-tag">Kratius Mentor Guide</span>
+    <span id="cursor-ripple" class="cursor-ripple"></span>
+  </div>
+
+  <!-- DANCING EMOJI CELEBRATION MODAL -->
+  <div id="celebration-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card">
+      <div id="dancing-stage" class="dancing-stage"></div>
+      <h2 id="celeb-headline">LEVEL CLEARED!</h2>
+      <p id="celeb-praise"></p>
+      <div class="celeb-actions">
+        <button id="next-class-btn" class="neon-btn emerald big-btn">🚀 Continue to Next Unlocked Class →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="curriculum.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

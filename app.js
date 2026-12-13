@@ -1,0 +1,1435 @@
+const MISSIONS = window.KRATIUS_MISSIONS;
+const CELEBRATIONS = window.KRATIUS_CELEBRATIONS;
+
+let serverState = {
+  unlockedMax: 1,
+  activeNum: 1,
+  xp: 0,
+  hintCost: 20,
+  solved: {},
+  steps: {},
+  wrongAttempts: {},
+  unlockAll: false,
+  lastLaptopSignal: null,
+  laptop: null
+};
+
+let uiFilter = { tier: "all", track: "all", search: "" };
+let voiceOn = true;
+let selectedFemaleVoice = null;
+let demoRunning = false;
+let idleAssistTimer = null;
+let declinedAssistForClass = {};
+let lastSeenSignalTs = 0;
+
+/* NATURAL FEMALE VOICE SELECTOR */
+const MALE_VOICE_NAMES = /\b(david|mark|guy|george|ryan|daniel|james|richard|sean|liam|christopher|eric|roger|steffan|andrew|brian|thomas|fred|alex)\b/i;
+const PREFERRED_FEMALE_ORDER = [
+  /aria.*natural/i,
+  /jenny.*natural/i,
+  /sonia.*natural/i,
+  /ava.*natural/i,
+  /emma.*natural/i,
+  /libby.*natural/i,
+  /natasha.*natural/i,
+  /clara.*natural/i,
+  /michelle.*natural/i,
+  /natural|neural|online/i,
+  /google uk english female/i,
+  /google us english/i,
+  /samantha|karen|moira|tessa|serena|allison|ava/i,
+  /zira|hazel|susan|linda|heather/i,
+  /female/i
+];
+
+function refreshFemaleVoice() {
+  if (!("speechSynthesis" in window)) return;
+  const all = window.speechSynthesis.getVoices() || [];
+  if (!all.length) return;
+  const enVoices = all.filter((v) => /^en/i.test(v.lang) && !MALE_VOICE_NAMES.test(v.name));
+  const pool = enVoices.length ? enVoices : all.filter((v) => !MALE_VOICE_NAMES.test(v.name));
+
+  let best = null;
+  for (const pattern of PREFERRED_FEMALE_ORDER) {
+    const match = pool.find((v) => pattern.test(v.name));
+    if (match) {
+      best = match;
+      break;
+    }
+  }
+  selectedFemaleVoice = best || pool[0] || null;
+  if (selectedFemaleVoice) {
+    const cleanName = selectedFemaleVoice.name.replace(/Microsoft |Desktop |Online |\(Natural\)| - English.*/gi, "").trim();
+    document.getElementById("ai-state-label").textContent = `Mentor Voice: ${cleanName || "Female"}`;
+  }
+}
+
+if ("speechSynthesis" in window) {
+  refreshFemaleVoice();
+  window.speechSynthesis.onvoiceschanged = refreshFemaleVoice;
+  setTimeout(refreshFemaleVoice, 900);
+}
+
+function setSubtitle(text, highlight = false) {
+  const bar = document.getElementById("subtitle-bar");
+  document.getElementById("subtitle-text").textContent = text;
+  bar.classList.toggle("active-demo", highlight);
+}
+
+// Speaks ONLY on intentional mentor actions (Walkthrough, Solve Cheer, or "Explain Class" button)
+function speakNaturalFemale(text, forceSpeak = false) {
+  setSubtitle(text, forceSpeak || demoRunning);
+  return new Promise((resolve) => {
+    refreshFemaleVoice();
+    const canSpeak = (voiceOn || forceSpeak) && "speechSynthesis" in window;
+    const estWait = Math.max(2500, Math.min(5400, text.length * 44));
+
+    if (!canSpeak) {
+      setTimeout(resolve, estWait);
+      return;
+    }
+
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      if (selectedFemaleVoice) utter.voice = selectedFemaleVoice;
+      utter.rate = 0.95;
+      utter.pitch = 1.05;
+
+      const orb = document.getElementById("ai-orb");
+      orb.classList.add("speaking");
+
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        orb.classList.remove("speaking");
+        resolve();
+      };
+
+      utter.onend = () => setTimeout(done, 320);
+      utter.onerror = () => setTimeout(done, estWait);
+      setTimeout(done, estWait + 1100);
+      window.speechSynthesis.speak(utter);
+    } catch (_) {
+      setTimeout(resolve, estWait);
+    }
+  });
+}
+
+function pushAIMessage(text, kind = "ai") {
+  const feed = document.getElementById("ai-feed");
+  const div = document.createElement("div");
+  const cls =
+    kind === "user"
+      ? "msg-user"
+      : kind === "event"
+      ? "msg-event"
+      : kind === "warn"
+      ? "msg-warn"
+      : "msg-ai no-copy";
+  div.className = `msg-bubble ${cls}`;
+  if (cls.includes("no-copy")) {
+    div.addEventListener("copy", (e) => e.preventDefault());
+    div.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  div.textContent = text;
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+  scheduleSmartAssistCheck();
+}
+
+/* STRICT ANTI-COPY / ANTI-PASTE FOR TERMINAL & BURP COMMANDS */
+function attachAntiPasteToCommandInputs() {
+  const termIn = document.getElementById("term-input");
+  const burpIn = document.getElementById("burp-raw-input");
+
+  [termIn, burpIn].forEach((el) => {
+    if (!el) return;
+    ["paste", "drop"].forEach((evtName) => {
+      el.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        if (el.id === "term-input") {
+          writeTerm("[TYPE-BY-HAND] Paste is disabled in the terminal—type the command yourself!");
+        }
+        pushAIMessage("✍️ Paste is disabled for commands—type it out by hand to build real muscle memory!", "warn");
+      });
+    });
+  });
+
+  // Prevent copying command text from instructions, terminal output, or objective strip
+  ["term-output", "active-step-text", "challenge-method-box", "challenge-url-box"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (!node) return;
+    node.classList.add("no-copy");
+    node.addEventListener("copy", (e) => e.preventDefault());
+    node.addEventListener("cut", (e) => e.preventDefault());
+    node.addEventListener("contextmenu", (e) => e.preventDefault());
+  });
+}
+
+/* STATE HELPERS */
+function getMissionByNum(num) {
+  return MISSIONS[num - 1] || MISSIONS[0];
+}
+function getMission() {
+  return getMissionByNum(serverState.activeNum || 1);
+}
+function getSolvedCount() {
+  return Object.keys(serverState.solved || {}).filter((k) => serverState.solved[k]).length;
+}
+function getStepFor(num) {
+  return Number((serverState.steps && serverState.steps[String(num)]) || 0);
+}
+function isSolved(num) {
+  return Boolean(serverState.solved && serverState.solved[String(num)]);
+}
+function isUnlocked(num) {
+  return Boolean(serverState.unlockAll || num <= (serverState.unlockedMax || 1));
+}
+
+const CHECKPOINT_KEY = "kratius_signed_checkpoint_v5";
+
+async function apiGetState() {
+  const savedToken = localStorage.getItem(CHECKPOINT_KEY) || "";
+  const res = await fetch("/api/state", {
+    headers: savedToken ? { "X-Kratius-Checkpoint": savedToken } : {}
+  });
+  serverState = await res.json();
+  if (serverState.checkpoint) {
+    localStorage.setItem(CHECKPOINT_KEY, serverState.checkpoint);
+  }
+  return serverState;
+}
+
+async function apiRecordStep(classNum, step) {
+  const res = await fetch("/api/step", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ classNum, step })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    serverState.activeNum = data.activeNum;
+    serverState.steps[String(classNum)] = data.step;
+    serverState.xp = data.xp;
+  }
+}
+
+async function advanceStep(minStep, quietChatNote) {
+  const m = getMission();
+  const prev = getStepFor(m.num);
+  if (prev < minStep) {
+    await apiRecordStep(m.num, minStep);
+    renderHUDHeader();
+    renderMissionNav();
+    pushAIMessage(`⚡ +20 XP — Step ${minStep}/3 Unlocked`, "event");
+    if (quietChatNote) pushAIMessage(quietChatNote, "ai");
+  } else if (quietChatNote && !demoRunning) {
+    pushAIMessage(quietChatNote, "ai");
+  }
+}
+
+/* PAID HINT SYSTEM: DEDUCTS XP EVERY TIME; BLOCKS HINTS WHEN XP IS FINISHED! */
+async function requestPaidHint() {
+  const m = getMission();
+  const res = await fetch("/api/use-hint", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ classNum: m.num })
+  });
+  const data = await res.json();
+  await apiGetState();
+  renderHUDHeader();
+
+  if (!data.ok || data.xpFinished) {
+    pushAIMessage(
+      data.message || "⚠️ XP is finished (0 XP)! No hints can be displayed—solve steps on your own to earn XP!",
+      "warn"
+    );
+    return;
+  }
+
+  pushAIMessage(`💸 -${data.deducted} XP deducted for Hint (Remaining XP: ${data.xp} XP)`, "warn");
+  pushAIMessage(`💡 Hint for Class #${m.code}: ${data.hint} (Remember: type commands by hand—no copy/paste!)`, "ai");
+}
+
+/* CONDITIONAL SMART ASSIST (Only asks after solved >= 3 classes AND still has XP) */
+function maybeOfferSmartAssist(msg) {
+  const m = getMission();
+  const solvedCount = getSolvedCount();
+  if (m.num === 1 || isSolved(m.num) || demoRunning) return;
+  if (solvedCount < 3 || serverState.xp <= 0 || declinedAssistForClass[m.num]) return;
+
+  const bar = document.getElementById("assist-offer-bar");
+  document.getElementById("assist-offer-msg").textContent =
+    msg ||
+    `Since you've already solved ${solvedCount} classes, want me to walk the mouse through the Tab 1 puzzle on Class #${m.code}?`;
+  bar.style.display = "flex";
+}
+
+function hideAssistOffer() {
+  document.getElementById("assist-offer-bar").style.display = "none";
+}
+
+function scheduleSmartAssistCheck() {
+  if (idleAssistTimer) clearTimeout(idleAssistTimer);
+  idleAssistTimer = setTimeout(() => {
+    if (demoRunning) return;
+    const m = getMission();
+    if (isSolved(m.num)) return;
+    if (getSolvedCount() >= 3 && getStepFor(m.num) < 2 && serverState.xp > 0) {
+      maybeOfferSmartAssist();
+    }
+  }, 35000);
+}
+
+document.getElementById("accept-assist-btn").addEventListener("click", () => {
+  hideAssistOffer();
+  runHumanGuidedAssist(false);
+});
+
+document.getElementById("decline-assist-btn").addEventListener("click", () => {
+  declinedAssistForClass[getMission().num] = true;
+  hideAssistOffer();
+  pushAIMessage("Awesome—take your time thinking it through!");
+});
+
+/* HEADER, TAB 2 TOOL SWITCHER, & SIDEBAR RENDER */
+const MECHANIC_LABELS = {
+  "header-hunt": "Packet & Header Hunt",
+  "method-composer": "HTTP Method Composer",
+  "url-cipher-lab": "URL & Encoding Cipher",
+  "header-detective": "Header Risk Detective",
+  "kali-perm-audit": "Kali Permission Audit",
+  "rbac-matrix": "Route Firewall Matrix",
+  "encoding-context": "Output Escaping Lab",
+  "cookie-architect": "Cookie Flag Architect",
+  "idor-code-review": "Controller Code Audit",
+  "sql-param-lab": "SQL Parameter Builder",
+  "jwt-claim-auditor": "Token Claim Auditor",
+  "cors-csp-hardener": "CORS & Policy Hardener"
+};
+
+function getStepSummaryText(m, step, solved) {
+  if (solved) {
+    return `Class #${m.code} Solved! Open Class #${String(Math.min(300, m.num + 1)).padStart(3, "0")} on the left!`;
+  }
+  if (step === 0) return `Step 1 (Think): Solve Part 1 of the "${MECHANIC_LABELS[m.mechanic]}" puzzle below.`;
+  if (step === 1) return `Step 2 (Verify Logic): Complete the security reasoning check on the right panel.`;
+  return `Step 3 (${m.challengeMode}): ${m.challengePrompt}`;
+}
+
+function renderHandsOnToolPane() {
+  const m = getMission();
+  const tabBtn = document.getElementById("tab-btn-terminal");
+  const kaliView = document.getElementById("kali-tool-view");
+  const burpView = document.getElementById("burp-tool-view");
+
+  if (m.toolKind === "burp") {
+    const hostPart = window.location.host || "127.0.0.1:8090";
+    tabBtn.textContent = "2. 🦊 Burp Suite Repeater";
+    kaliView.style.display = "none";
+    burpView.style.display = "grid";
+    document.getElementById("burp-raw-input").value =
+      `GET /api/challenge/${m.num} HTTP/1.1\nHost: ${hostPart}\nUser-Agent: Mozilla/5.0 (Chrome)\nAccept: application/json\n\n`;
+    document.getElementById("burp-raw-output").textContent =
+      `Goal (${m.challengeMode}):\n${m.challengePrompt}`;
+  } else {
+    tabBtn.textContent = "2. 💻 WSL Kali Terminal";
+    kaliView.style.display = "flex";
+    burpView.style.display = "none";
+  }
+}
+
+function renderLaptopWidget() {
+  const lap = serverState.laptop;
+  if (lap) {
+    document.getElementById("laptop-host").textContent = `Laptop: ${lap.hostname}`;
+    document.getElementById("laptop-specs").textContent = `${lap.platform} • ${lap.cpus} Cores • ${lap.freeMemGB}GB Free`;
+  }
+  const sig = serverState.lastLaptopSignal;
+  if (sig) {
+    document.getElementById("laptop-signal").textContent = `📡 ${sig.source} [${sig.method || "ACT"}] → #${String(sig.classNum).padStart(3, "0")}`;
+    if (lastSeenSignalTs && sig.timestamp > lastSeenSignalTs && !demoRunning) {
+      pushAIMessage(`📡 Activity Verified: ${sig.source} on Class #${String(sig.classNum).padStart(3, "0")}!`, "event");
+    }
+    lastSeenSignalTs = sig.timestamp;
+  }
+}
+
+function renderHUDHeader() {
+  const m = getMission();
+  const step = getStepFor(m.num);
+  const solved = isSolved(m.num);
+  const unlockedMax = serverState.unlockAll ? 300 : serverState.unlockedMax || 1;
+  const cost = serverState.hintCost || 20;
+
+  document.getElementById("xp-display").textContent = `${serverState.xp} XP • ${unlockedMax} / 300 Unlocked`;
+  document.getElementById("xp-fill").style.width = `${Math.max(1, Math.round((unlockedMax / 300) * 100))}%`;
+
+  const hintChip = document.getElementById("buy-hint-chip");
+  if (hintChip) {
+    hintChip.textContent = serverState.xp > 0 ? `💡 Use Hint (-${cost} XP)` : `🚫 Hint Locked (0 XP)`;
+  }
+
+  const lvlChip = document.getElementById("mission-level");
+  lvlChip.textContent = m.level === "Master Class" ? "👑 Master Class" : m.level;
+  lvlChip.classList.toggle("master-chip", m.level === "Master Class");
+
+  document.getElementById("mission-mechanic").textContent = `🧩 ${MECHANIC_LABELS[m.mechanic]}`;
+  document.getElementById("mission-tool").textContent = m.toolKind === "burp" ? `🦊 Burp Repeater` : `💻 WSL Kali CLI`;
+  document.getElementById("mission-title").textContent = m.title;
+
+  document.getElementById("auto-demo-btn").style.display = m.num === 1 ? "inline-block" : "none";
+  document.getElementById("active-step-text").textContent = getStepSummaryText(m, step, solved);
+
+  const dotsEl = document.getElementById("step-dots");
+  dotsEl.innerHTML = "";
+  [0, 1, 2].forEach((idx) => {
+    const d = document.createElement("div");
+    const isDone = solved || idx < step;
+    const isCur = !solved && idx === step;
+    d.className = `step-dot ${isDone ? "done" : isCur ? "active" : ""}`;
+    d.textContent = isDone ? "✓" : idx + 1;
+    dotsEl.appendChild(d);
+  });
+
+  document.getElementById("laptop-task-heading").textContent = `Class #${m.code} Hands-On Verification (${m.challengeMode})`;
+  document.getElementById("laptop-task-desc").textContent = m.challengePrompt;
+  document.getElementById("challenge-url-box").textContent =
+    m.toolKind === "burp" ? `Burp Repeater Target: /api/challenge/${m.num}` : `Kali Workspace: ~/kratius-workspace (Class #${m.code})`;
+  document.getElementById("challenge-method-box").textContent = m.challengePrompt;
+
+  renderLaptopWidget();
+}
+
+function renderMissionNav() {
+  const nav = document.getElementById("mission-nav");
+  nav.innerHTML = "";
+  const q = uiFilter.search.toLowerCase().trim();
+
+  const filtered = MISSIONS.filter((m) => {
+    if (uiFilter.tier !== "all" && m.level !== uiFilter.tier) return false;
+    if (uiFilter.track !== "all" && String(m.trackId) !== String(uiFilter.track)) return false;
+    if (q && !m.title.toLowerCase().includes(q) && !MECHANIC_LABELS[m.mechanic].toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const frag = document.createDocumentFragment();
+  filtered.forEach((m) => {
+    const unlocked = isUnlocked(m.num);
+    const solved = isSolved(m.num);
+
+    const btn = document.createElement("button");
+    btn.className = [
+      "mission-item",
+      m.level === "Master Class" ? "master-item" : "",
+      m.num === serverState.activeNum ? "active" : "",
+      unlocked ? "" : "locked"
+    ].join(" ");
+
+    let badge = `<span class="lock-badge">🔒 Locked</span>`;
+    if (solved) badge = `<span class="done-badge">★ Solved</span>`;
+    else if (unlocked) badge = `<span class="open-badge">▶ ${m.toolKind === "burp" ? "Burp" : "Kali"}</span>`;
+
+    const tierTag = m.level === "Master Class"
+      ? `<span class="master-label">👑 Master • T${m.trackId}</span>`
+      : `<span>${m.level} • T${m.trackId}</span>`;
+
+    btn.innerHTML = `
+      <div class="mission-item-top">${tierTag}${badge}</div>
+      <strong>${m.title}</strong>
+    `;
+
+    btn.addEventListener("click", async () => {
+      if (demoRunning) return;
+      if (!isUnlocked(m.num)) {
+        const cur = String(serverState.unlockedMax || 1).padStart(3, "0");
+        pushAIMessage(`Class #${m.code} is locked 🔒! Finish Class #${cur} first.`);
+        return;
+      }
+      await selectMission(m.num, true);
+    });
+    frag.appendChild(btn);
+  });
+  nav.appendChild(frag);
+}
+
+function activateStageTab(tabName) {
+  document.querySelectorAll(".stage-tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tabName));
+  document.querySelectorAll(".stage-pane").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+}
+
+async function selectMission(num, announce = false) {
+  hideAssistOffer();
+  await apiRecordStep(num, getStepFor(num));
+  activateStageTab("sim");
+  renderMissionNav();
+  renderHUDHeader();
+  renderHandsOnToolPane();
+  renderSimulator();
+  const m = getMission();
+  setSubtitle(`Class #${m.code} (${MECHANIC_LABELS[m.mechanic]}): Solve the puzzle first, then complete ${m.challengeMode}!`, false);
+
+  if (announce) {
+    pushAIMessage(
+      `Class #${m.code} uses ${MECHANIC_LABELS[m.mechanic]} + ${m.challengeMode} (${m.toolKind === "burp" ? "Burp Repeater—no curl needed!" : "type Linux command by hand!"}).`
+    );
+  }
+}
+
+/* =========================================================================
+   12 DISTINCT SMART-THINKING PUZZLES
+   ========================================================================= */
+function renderSimulator() {
+  const m = getMission();
+  const pane = document.getElementById("tab-sim");
+  const slot = m.correctSlot;
+
+  // 1. HEADER-HUNT
+  if (m.mechanic === "header-hunt") {
+    const items = [
+      { label: "GET /assets/app.woff2 [200]", raw: "HTTP/1.1 200 OK\nContent-Type: font/woff2\nCache-Control: max-age=86400", target: false },
+      { label: "GET /favicon.ico      [204]", raw: "HTTP/1.1 204 No Content\nServer: Static-Edge", target: false }
+    ];
+    items.splice(slot, 0, {
+      label: `GET /api/status-${m.code}   [200]`,
+      raw: `HTTP/1.1 200 OK\nX-Audit-${m.code}: ${m.b64Clue}\nContent-Type: application/json`,
+      target: true
+    });
+
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Find the API Packet Carrying X-Audit-${m.code}</h4>
+          <div id="hh-list"></div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Decode &amp; Think Check</h4>
+          <div id="hh-raw" class="code-view">Inspect each packet on the left to locate X-Audit-${m.code}...</div>
+          <button id="hh-decode" class="neon-btn" disabled>Decode Base64 Header</button>
+          <div id="hh-quiz" style="display:none; margin-top:0.65rem;">
+            <p style="font-size:0.78rem; margin-bottom:0.4rem; color:#fde68a;">Quick Think: Why could we decode that Base64 header without any secret key?</p>
+            <button class="choice-btn" data-ans="wrong">Because Burp cracked an AES encryption key</button>
+            <button class="choice-btn" id="hh-right-ans" data-ans="right">Because Base64 is public transport formatting, NOT encryption</button>
+          </div>
+          <div id="hh-fb" class="puzzle-feedback" style="display:none;"></div>
+        </div>
+      </div>
+    `;
+    const list = document.getElementById("hh-list");
+    items.forEach((it, idx) => {
+      const r = document.createElement("div");
+      r.className = "pkt-row";
+      if (it.target) r.id = "demo-step1-target";
+      r.textContent = `${idx + 1}. ${it.label}`;
+      r.addEventListener("click", () => {
+        pane.querySelectorAll(".pkt-row").forEach((el) => el.classList.remove("selected"));
+        r.classList.add("selected");
+        document.getElementById("hh-raw").textContent = it.raw;
+        document.getElementById("hh-decode").disabled = !it.target;
+        if (it.target) advanceStep(1, `Found X-Audit-${m.code}! Decode it and answer the reasoning question.`);
+      });
+      list.appendChild(r);
+    });
+    document.getElementById("hh-decode").addEventListener("click", () => {
+      document.getElementById("hh-raw").textContent += `\n\nDecoded → "${m.shortTitle} :: ${m.plainClue}"`;
+      document.getElementById("hh-quiz").style.display = "block";
+    });
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("hh-fb");
+        fb.style.display = "block";
+        if (b.dataset.ans === "right") {
+          b.classList.add("correct");
+          fb.textContent = `Spot on! Now open Tab 2 for Step 3: ${m.challengePrompt}`;
+          advanceStep(2, `Step 2 solved! Open Tab 2 to complete: ${m.challengeMode}`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "Think again: Base64 doesn't use keys at all—it's just an alphabet encoding!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 2. METHOD-COMPOSER (Class #002 -> followed by Burp Repeater in Tab 2, zero curl!)
+  if (m.mechanic === "method-composer") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Compose Structured Mutation Request</h4>
+          <p style="font-size:0.78rem; color:#cbd5e1; margin-bottom:0.55rem;">
+            Scenario: Submitting private JSON form data for <strong>${m.shortTitle}</strong> so nothing leaks in browser URL history.
+          </p>
+          <label style="font-size:0.73rem; color:var(--cyan);">Choose HTTP Method:</label>
+          <select id="mc-verb" class="sim-select">
+            <option value="GET">GET (Fetch resource via URL)</option>
+            <option value="HEAD">HEAD (Headers only)</option>
+            <option value="POST">POST (Send data inside request body)</option>
+            <option value="TRACE">TRACE (Diagnostic echo)</option>
+          </select>
+          <label style="font-size:0.73rem; color:var(--cyan);">Choose Content-Type Header:</label>
+          <select id="mc-ctype" class="sim-select">
+            <option value="text/plain">text/plain</option>
+            <option value="application/json">application/json</option>
+            <option value="image/png">image/png</option>
+          </select>
+          <button id="mc-test" class="neon-btn">Test Request Logic</button>
+        </div>
+        <div class="sim-box">
+          <h4>2. Server Diagnostic Response</h4>
+          <div id="mc-out" class="code-view">Pick the right Method + Content-Type on the left and test it!</div>
+        </div>
+      </div>
+    `;
+    document.getElementById("mc-test").addEventListener("click", () => {
+      const verb = document.getElementById("mc-verb").value;
+      const ctype = document.getElementById("mc-ctype").value;
+      const out = document.getElementById("mc-out");
+      if (verb !== "POST") {
+        out.textContent = `405 Method Not Allowed!\nWhy: ${verb} does not send a protected mutation body—secrets in URLs get saved in logs and browser history. Which verb sends a request body?`;
+        advanceStep(1);
+        return;
+      }
+      if (ctype !== "application/json") {
+        out.textContent = `415 Unsupported Media Type!\nGood job picking POST! Now set Content-Type to match structured JSON API data.`;
+        advanceStep(1);
+        return;
+      }
+      out.textContent = `200 OK — Clean POST + application/json!\n\nNow switch to Tab 2 (🦊 Burp Suite Repeater) and edit the raw HTTP packet by hand (no curl needed on this class!).`;
+      advanceStep(2, `Great thinking! Open Tab 2 (🦊 Burp Suite Repeater) to craft your POST packet!`);
+    });
+    return;
+  }
+
+  // 3. URL-CIPHER-LAB (Class #003 -> followed by Kali grep in Tab 2, zero curl!)
+  if (m.mechanic === "url-cipher-lab") {
+    const targetWord = `VERIFY_${m.code}`;
+    const encodedHex = Array.from(targetWord)
+      .map((c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
+      .join("");
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Intercepted Percent-Encoded Alert Tag</h4>
+          <div class="code-view">Alert-Tag=${encodedHex}</div>
+          <button id="uc-helper" class="neon-btn secondary">Open ASCII Hex Lookup Table</button>
+          <div id="uc-table" class="code-view" style="display:none; margin-top:0.55rem;">%56='V' %45='E' %52='R' %49='I' %46='F' %59='Y' %5F='_' %30='0'..%39='9'</div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Type the Decoded Alert Tag</h4>
+          <input id="uc-ans" class="sim-input" type="text" placeholder="Type decoded tag here..." />
+          <button id="uc-check" class="neon-btn emerald">Check Decoded Tag</button>
+          <div id="uc-fb" class="puzzle-feedback" style="display:none;"></div>
+        </div>
+      </div>
+    `;
+    document.getElementById("uc-helper").addEventListener("click", () => {
+      document.getElementById("uc-table").style.display = "block";
+      advanceStep(1, "ASCII table opened! Translate the %XX hex bytes into plain text.");
+    });
+    document.getElementById("uc-check").addEventListener("click", () => {
+      const val = document.getElementById("uc-ans").value.trim();
+      const fb = document.getElementById("uc-fb");
+      fb.style.display = "block";
+      if (val === targetWord) {
+        fb.textContent = `Exact match (${targetWord})! Now open Tab 2 (Kali Terminal) and search audit_${m.code}.log using grep!`;
+        advanceStep(2, `Decoded cleanly! Next in Tab 2: ${m.challengePrompt}`);
+      } else {
+        fb.textContent = `Not quite '${val}'—use the ASCII Lookup table on the left to decode every %XX pair!`;
+      }
+    });
+    return;
+  }
+
+  // 4. HEADER-DETECTIVE (Class #004 -> followed by Burp Repeater Header Edit, zero curl!)
+  if (m.mechanic === "header-detective") {
+    const lines = [
+      { txt: "Content-Type: application/json; charset=utf-8", bad: false },
+      { txt: "X-Content-Type-Options: nosniff", bad: false },
+      { txt: "Cache-Control: no-store", bad: false }
+    ];
+    lines.splice(slot, 0, { txt: `X-Debug-Config-Dump: db_host=internal; env=dev-${m.code}`, bad: true });
+
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Click the Unsafe Response Header</h4>
+          <div id="hd-list"></div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Pick the Right Server Fix</h4>
+          <div id="hd-fix-box" style="display:none;">
+            <button class="choice-btn" data-ok="0">Base64-encode the debug header so users can't read it</button>
+            <button class="choice-btn" data-ok="1">Strip internal debug/version headers completely in production</button>
+          </div>
+          <div id="hd-fb" class="puzzle-feedback">Inspect all 4 headers on the left and click the risky one!</div>
+        </div>
+      </div>
+    `;
+    const list = document.getElementById("hd-list");
+    lines.forEach((l) => {
+      const b = document.createElement("div");
+      b.className = "pkt-row";
+      b.textContent = l.txt;
+      b.addEventListener("click", () => {
+        pane.querySelectorAll(".pkt-row").forEach((x) => x.classList.remove("selected"));
+        b.classList.add("selected");
+        const fb = document.getElementById("hd-fb");
+        if (l.bad) {
+          document.getElementById("hd-fix-box").style.display = "block";
+          fb.textContent = "Good catch! That header leaks internal server configuration. Pick the proper fix above!";
+          advanceStep(1);
+        } else {
+          fb.textContent = `'${l.txt.split(":")[0]}' is a safe defensive header! Keep looking.`;
+        }
+      });
+      list.appendChild(b);
+    });
+    pane.querySelectorAll(".choice-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const fb = document.getElementById("hd-fb");
+        if (btn.dataset.ok === "1") {
+          btn.classList.add("correct");
+          fb.textContent = `Right on! Now open Tab 2 (🦊 Burp Suite Repeater) for Step 3: ${m.challengePrompt}`;
+          advanceStep(2, `Header audit passed! Open Tab 2 (Burp Repeater) to finish Step 3.`);
+        } else {
+          btn.classList.add("wrong");
+          fb.textContent = "Base64 is trivially decoded—never hide debug leaks with Base64!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 5. KALI-PERM-AUDIT (Class #005 -> followed by typing chmod 600 in Kali Terminal, zero curl!)
+  if (m.mechanic === "kali-perm-audit") {
+    const files = [
+      { row: "-rw-r--r-- 1 www-data www-data  1420 index.html", vuln: false },
+      { row: "-rwxr-xr-x 1 root     root     18240 /usr/bin/ssh", vuln: false }
+    ];
+    files.splice(slot, 0, { row: `-rwxrwxrwx 1 kali     kali      3240 id_rsa_${m.code}.key`, vuln: true });
+
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. 'ls -la' Audit — Click the World-Writable Private Key</h4>
+          <div id="kp-list"></div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Select Least-Privilege Permission Mode</h4>
+          <div id="kp-cmds" style="display:none;">
+            <button class="choice-btn" data-cmd="777">Mode 777 (Everyone read/write/execute)</button>
+            <button class="choice-btn" data-cmd="644">Mode 644 (Everyone can read private key)</button>
+            <button class="choice-btn" data-cmd="600">Mode 600 (Owner read/write only)</button>
+          </div>
+          <div id="kp-fb" class="puzzle-feedback">Check the permission bits (-rwx...) on the left!</div>
+        </div>
+      </div>
+    `;
+    const list = document.getElementById("kp-list");
+    files.forEach((f) => {
+      const r = document.createElement("div");
+      r.className = "pkt-row";
+      r.textContent = f.row;
+      r.addEventListener("click", () => {
+        pane.querySelectorAll(".pkt-row").forEach((x) => x.classList.remove("selected"));
+        r.classList.add("selected");
+        const fb = document.getElementById("kp-fb");
+        if (f.vuln) {
+          document.getElementById("kp-cmds").style.display = "block";
+          fb.textContent = "Spotted! '-rwxrwxrwx' (777) exposes the private key to every user on the system.";
+          advanceStep(1);
+        } else {
+          fb.textContent = "Those permissions are normal. Check the private .key file!";
+        }
+      });
+      list.appendChild(r);
+    });
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("kp-fb");
+        if (b.dataset.cmd === "600") {
+          b.classList.add("correct");
+          fb.textContent = `Correct! Now open Tab 2 (Kali Terminal) and type the chmod command by hand on id_rsa_${m.code}.key!`;
+          advanceStep(2, `Now open Tab 2 (Kali Terminal) and apply chmod 600 to id_rsa_${m.code}.key!`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "Private keys must never be readable by group or others—pick Mode 600!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 6. RBAC-MATRIX (Class #006 -> followed by Kali ss socket audit, zero curl!)
+  if (m.mechanic === "rbac-matrix") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Assign Least-Privilege Access to All 3 Routes</h4>
+          <label style="font-size:0.74rem;">GET /public/catalog</label>
+          <select id="rb-1" class="sim-select">
+            <option value="">-- Choose Policy --</option>
+            <option value="public">Public (Anyone)</option>
+            <option value="user">Authenticated User</option>
+            <option value="admin">Admin Role Only</option>
+          </select>
+          <label style="font-size:0.74rem;">GET /account/my-orders</label>
+          <select id="rb-2" class="sim-select">
+            <option value="">-- Choose Policy --</option>
+            <option value="public">Public (Anyone)</option>
+            <option value="user">Authenticated User (Session Owner)</option>
+            <option value="admin">Admin Role Only</option>
+          </select>
+          <label style="font-size:0.74rem;">POST /admin/system-purge-${m.code}</label>
+          <select id="rb-3" class="sim-select">
+            <option value="">-- Choose Policy --</option>
+            <option value="public">Public (Anyone)</option>
+            <option value="user">Authenticated User</option>
+            <option value="admin">Admin Role Only</option>
+          </select>
+          <button id="rb-apply" class="neon-btn emerald">Test Firewall Matrix</button>
+        </div>
+        <div class="sim-box">
+          <h4>2. Policy Audit Result</h4>
+          <div id="rb-out" class="code-view">Configure all 3 routes accurately!</div>
+        </div>
+      </div>
+    `;
+    document.getElementById("rb-apply").addEventListener("click", () => {
+      const v1 = document.getElementById("rb-1").value;
+      const v2 = document.getElementById("rb-2").value;
+      const v3 = document.getElementById("rb-3").value;
+      const out = document.getElementById("rb-out");
+      advanceStep(1);
+      if (v1 === "public" && v2 === "user" && v3 === "admin") {
+        out.textContent = `Matrix Verified ✓\n\nNext in Tab 2: ${m.challengePrompt}`;
+        advanceStep(2, `Perfect RBAC matrix! Next in Tab 2: ${m.challengeMode}`);
+      } else {
+        out.textContent = "Check your 3 choices: catalog -> Public, orders -> Authenticated User, purge -> Admin Role Only.";
+      }
+    });
+    return;
+  }
+
+  // 7. ENCODING-CONTEXT
+  if (m.mechanic === "encoding-context") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Test Untrusted Input in DOM Preview</h4>
+          <input id="ec-in" class="sim-input" type="text" placeholder="Type e.g. <h1>Hello World</h1>" />
+          <div id="ec-preview" class="code-view">Type above to see raw vs escaped behavior...</div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Choose the Robust Defense</h4>
+          <button class="choice-btn" data-ok="0">Delete the word 'script' once with string.replace('script','')</button>
+          <button class="choice-btn" data-ok="1">Use DOM textContent / context-aware HTML entity encoding</button>
+          <button class="choice-btn" data-ok="0">Check input length only in browser JavaScript</button>
+          <div id="ec-fb" class="puzzle-feedback">Type a test tag on the left, then select the strongest defense!</div>
+        </div>
+      </div>
+    `;
+    document.getElementById("ec-in").addEventListener("input", (e) => {
+      const esc = e.target.value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      document.getElementById("ec-preview").textContent = `Escaped Safely → ${esc}`;
+      advanceStep(1);
+    });
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("ec-fb");
+        if (b.dataset.ok === "1") {
+          b.classList.add("correct");
+          fb.textContent = `Exactly right! Next in Tab 2: ${m.challengePrompt}`;
+          advanceStep(2, `Smart pick! Open Tab 2 for: ${m.challengeMode}`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "Simple word blacklists or client-only checks are easily bypassed!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 8. COOKIE-ARCHITECT
+  if (m.mechanic === "cookie-architect") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Build a Hardened Login Session Cookie</h4>
+          <label class="cookie-check"><input type="checkbox" id="ck-http" /> <span><strong>HttpOnly</strong> (Block JS document.cookie reads)</span></label>
+          <label class="cookie-check"><input type="checkbox" id="ck-sec" /> <span><strong>Secure</strong> (HTTPS encrypted transport only)</span></label>
+          <label class="cookie-check"><input type="checkbox" id="ck-same" /> <span><strong>SameSite=Lax/Strict</strong> (CSRF protection)</span></label>
+          <label class="cookie-check"><input type="checkbox" id="ck-wild" /> <span><strong>Domain=*</strong> (Share session with every website!)</span></label>
+          <button id="ck-verify" class="neon-btn emerald">Validate Set-Cookie Header</button>
+        </div>
+        <div class="sim-box">
+          <h4>2. Live Header Preview</h4>
+          <div id="ck-out" class="code-view">Toggle the right flags on the left (watch out for unsafe traps!)...</div>
+        </div>
+      </div>
+    `;
+    document.getElementById("ck-verify").addEventListener("click", () => {
+      const h = document.getElementById("ck-http").checked;
+      const s = document.getElementById("ck-sec").checked;
+      const sm = document.getElementById("ck-same").checked;
+      const w = document.getElementById("ck-wild").checked;
+      const out = document.getElementById("ck-out");
+      advanceStep(1);
+      if (w) {
+        out.textContent = "DANGER! Domain=* exposes session cookies across untrusted domains—uncheck that trap!";
+        return;
+      }
+      if (h && s && sm) {
+        out.textContent = `Set-Cookie: __Host-sid=random; Path=/; Secure; HttpOnly; SameSite=Strict ✓\n\nNext in Tab 2: ${m.challengePrompt}`;
+        advanceStep(2, `Hardened cookie verified! Open Tab 2 for: ${m.challengeMode}`);
+      } else {
+        out.textContent = "A login session cookie needs ALL THREE protections: HttpOnly, Secure, and SameSite.";
+      }
+    });
+    return;
+  }
+
+  // 9. IDOR-CODE-REVIEW
+  if (m.mechanic === "idor-code-review") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Click the Buggy Line Missing Ownership Verification</h4>
+          <div class="pkt-row" data-bug="0">1: app.get('/api/invoices/:id', requireLogin, async (req, res) => {</div>
+          <div class="pkt-row" data-bug="1">2:   const inv = await db.findInvoiceById(req.params.id);</div>
+          <div class="pkt-row" data-bug="0">3:   if (!inv) return res.status(404).json({ error: 'Not found' });</div>
+          <div class="pkt-row" data-bug="0">4:   return res.json(inv); });</div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Apply the Server-Side Patch</h4>
+          <div id="id-patch" style="display:none;">
+            <button class="choice-btn" data-ok="0">Hide the invoice ID inside a Base64 URL parameter</button>
+            <button class="choice-btn" data-ok="1">Query with WHERE id = ? AND owner_user_id = req.session.userId</button>
+          </div>
+          <div id="id-fb" class="puzzle-feedback">Read the 4 lines carefully—why can User A read User B's invoice?</div>
+        </div>
+      </div>
+    `;
+    pane.querySelectorAll(".pkt-row").forEach((r) => {
+      r.addEventListener("click", () => {
+        pane.querySelectorAll(".pkt-row").forEach((x) => x.classList.remove("selected"));
+        r.classList.add("selected");
+        const fb = document.getElementById("id-fb");
+        if (r.dataset.bug === "1") {
+          document.getElementById("id-patch").style.display = "block";
+          fb.textContent = "Nailed it! Line 2 fetches any invoice by req.params.id without checking req.session.userId!";
+          advanceStep(1);
+        } else {
+          fb.textContent = "Look at where the database fetches the invoice record!";
+        }
+      });
+    });
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("id-fb");
+        if (b.dataset.ok === "1") {
+          b.classList.add("correct");
+          fb.textContent = `Patched cleanly! Next in Tab 2: ${m.challengePrompt}`;
+          advanceStep(2, `IDOR patched! Open Tab 2 for: ${m.challengeMode}`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "Base64 is security-by-obscurity—enforce ownership in the server query!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 10. SQL-PARAM-LAB
+  if (m.mechanic === "sql-param-lab") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Audit Vulnerable Query Handler</h4>
+          <div class="code-view">const sql = "SELECT * FROM accounts WHERE email = '" + req.body.email + "'";</div>
+          <p style="font-size:0.77rem; color:#cbd5e1;">Pick the ONLY sound parameterized replacement on the right.</p>
+        </div>
+        <div class="sim-box">
+          <h4>2. Select True Parameterization</h4>
+          <button class="choice-btn" data-ok="0">req.body.email.replace("OR", "") then concatenate</button>
+          <button class="choice-btn" data-ok="1">db.execute("SELECT * FROM accounts WHERE email = ?", [req.body.email])</button>
+          <button class="choice-btn" data-ok="0">Validate email with HTML &lt;input type="email"&gt; only</button>
+          <div id="sq-fb" class="puzzle-feedback">Compare all 3 options carefully!</div>
+        </div>
+      </div>
+    `;
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("sq-fb");
+        advanceStep(1);
+        if (b.dataset.ok === "1") {
+          b.classList.add("correct");
+          fb.textContent = `100% right! Next in Tab 2: ${m.challengePrompt}`;
+          advanceStep(2, `Query hardened! Open Tab 2 for: ${m.challengeMode}`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "Keyword replace() and HTML attributes are easily bypassed—use '?' parameter binding!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 11. JWT-CLAIM-AUDITOR
+  if (m.mechanic === "jwt-claim-auditor") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Decoded Incoming Token</h4>
+          <div class="code-view">Header:  { "alg": "none", "typ": "JWT" }\nPayload: { "sub": "trainee", "role": "admin" }\nSignature: (empty)</div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Diagnose &amp; Pin Gateway Policy</h4>
+          <button class="choice-btn" data-ok="0">Trust the token because 'sub' is non-empty</button>
+          <button class="choice-btn" data-ok="1">Reject 'alg: none' and hard-pin RS256/HS256 signature verification</button>
+          <button class="choice-btn" data-ok="0">Compress the token with gzip</button>
+          <div id="jw-fb" class="puzzle-feedback">Look closely at Header and Signature on the left!</div>
+        </div>
+      </div>
+    `;
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("jw-fb");
+        advanceStep(1);
+        if (b.dataset.ok === "1") {
+          b.classList.add("correct");
+          fb.textContent = `Sharp catch! Next in Tab 2: ${m.challengePrompt}`;
+          advanceStep(2, `JWT gateway locked! Open Tab 2 for: ${m.challengeMode}`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "With 'alg: none' and an empty signature, anyone could forge that JSON!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 12. CORS-CSP-HARDENER
+  pane.innerHTML = `
+    <div class="sim-grid">
+      <div class="sim-box">
+        <h4>1. Risky API CORS Configuration</h4>
+        <div class="code-view">Access-Control-Allow-Origin: [Reflect Any Origin]\nAccess-Control-Allow-Credentials: true</div>
+      </div>
+      <div class="sim-box">
+        <h4>2. Choose the Safe Production Policy</h4>
+        <button class="choice-btn" data-ok="0">Reflect whatever Origin header the browser sends</button>
+        <button class="choice-btn" data-ok="1">Validate Origin against a strict exact-match trusted domain allowlist</button>
+        <button class="choice-btn" data-ok="0">Check if Origin contains the substring 'kratius'</button>
+        <div id="co-fb" class="puzzle-feedback">What happens if evil-kratius.com sends a credentialed fetch?</div>
+      </div>
+    </div>
+  `;
+  pane.querySelectorAll(".choice-btn").forEach((b) => {
+    b.addEventListener("click", () => {
+      const fb = document.getElementById("co-fb");
+      advanceStep(1);
+      if (b.dataset.ok === "1") {
+        b.classList.add("correct");
+        fb.textContent = `Spot on! Next in Tab 2: ${m.challengePrompt}`;
+        advanceStep(2, `CORS policy hardened! Open Tab 2 for: ${m.challengeMode}`);
+      } else {
+        b.classList.add("wrong");
+        fb.textContent = "Reflecting arbitrary origins or loose substrings lets untrusted sites read authenticated responses!";
+      }
+    });
+  });
+}
+
+/* =========================================================================
+   TAB 2: KALI CLI (TYPE-BY-HAND) & BURP SUITE REPEATER
+   ========================================================================= */
+function writeTerm(line) {
+  const out = document.getElementById("term-output");
+  const d = document.createElement("div");
+  d.className = "term-line no-copy";
+  d.textContent = line;
+  out.appendChild(d);
+  out.scrollTop = out.scrollHeight;
+}
+
+async function submitKaliCommand(cmd) {
+  const m = getMission();
+  const low = cmd.toLowerCase();
+
+  if (low === "ls" || low === "ls -la") {
+    writeTerm(`-rw-r--r-- 1 kali kali  842 audit_${m.code}.log`);
+    writeTerm(`-rwxrwxrwx 1 kali kali 3240 id_rsa_${m.code}.key`);
+    return null;
+  }
+  if (low === "pwd") {
+    writeTerm("/home/kali/kratius-workspace");
+    return null;
+  }
+  if (low === "whoami") {
+    writeTerm("kali");
+    return null;
+  }
+  if (low === "clear") {
+    document.getElementById("term-output").innerHTML = "";
+    return null;
+  }
+  if (low === "hint" || low === "help") {
+    await requestPaidHint();
+    return null;
+  }
+
+  const res = await fetch("/api/hands-on", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ classNum: m.num, command: cmd })
+  });
+  const data = await res.json();
+  writeTerm(data.output || "");
+  await apiGetState();
+  renderHUDHeader();
+  renderMissionNav();
+  return data.flag || null;
+}
+
+document.getElementById("term-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const inp = document.getElementById("term-input");
+  const raw = inp.value.trim();
+  if (!raw) return;
+  inp.value = "";
+  writeTerm(`kali@wsl:~$ ${raw}`);
+  await submitKaliCommand(raw);
+});
+
+document.getElementById("burp-send-btn").addEventListener("click", async () => {
+  const m = getMission();
+  const rawPacket = document.getElementById("burp-raw-input").value;
+  const res = await fetch("/api/hands-on", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ classNum: m.num, rawPacket })
+  });
+  const data = await res.json();
+  document.getElementById("burp-raw-output").textContent = data.output || "";
+  await apiGetState();
+  renderHUDHeader();
+  renderMissionNav();
+});
+
+/* EXPLAIN CLASS BUTTON */
+document.getElementById("speak-guide-btn").addEventListener("click", () => {
+  const m = getMission();
+  speakNaturalFemale(
+    `Welcome to Class ${m.num}, ${m.shortTitle}. First solve the ${MECHANIC_LABELS[m.mechanic]} puzzle in Tab 1. Then open Tab 2 for ${m.challengeMode}.`,
+    true
+  );
+});
+
+/* HUMAN-LIKE CURSOR WALKTHROUGH */
+const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+
+async function moveHumanCursorTo(el) {
+  if (!el) return;
+  const cursor = document.getElementById("virtual-cursor");
+  const rect = el.getBoundingClientRect();
+  cursor.classList.add("visible");
+  cursor.style.left = `${Math.max(20, Math.round(rect.left + Math.min(rect.width * 0.45, 110)))}px`;
+  cursor.style.top = `${Math.max(20, Math.round(rect.top + rect.height * 0.52))}px`;
+  await wait(1150);
+}
+
+async function humanClick(el) {
+  if (!el) return;
+  await moveHumanCursorTo(el);
+  const ripple = document.getElementById("cursor-ripple");
+  ripple.classList.remove("click-pop");
+  void ripple.offsetWidth;
+  ripple.classList.add("click-pop");
+  await wait(220);
+  el.click();
+  await wait(320);
+}
+
+async function humanTypeInto(inputEl, text, delay = 85) {
+  if (!inputEl) return;
+  await moveHumanCursorTo(inputEl);
+  inputEl.focus();
+  inputEl.value = "";
+  for (const ch of text) {
+    inputEl.value += ch;
+    inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(delay);
+  }
+  await wait(240);
+}
+
+async function runHumanGuidedAssist(isClassOneFullDemo = false) {
+  if (demoRunning) return;
+  demoRunning = true;
+  hideAssistOffer();
+
+  const cursor = document.getElementById("virtual-cursor");
+  cursor.style.left = "50vw";
+  cursor.style.top = "50vh";
+  cursor.classList.add("visible");
+
+  try {
+    const m = getMission();
+    activateStageTab("sim");
+    renderSimulator();
+
+    if (isClassOneFullDemo && m.num === 1) {
+      await speakNaturalFemale(
+        "Watch my mouse move step by step on Class 1. Notice how we type commands out by hand—and after Class 1, every new class switches tools between Burp Repeater and Kali Linux commands!",
+        true
+      );
+
+      await speakNaturalFemale("First, I inspect the traffic and select the API status packet carrying X-Audit-001.", true);
+      await humanClick(document.getElementById("demo-step1-target"));
+      await humanClick(document.getElementById("hh-decode"));
+
+      await speakNaturalFemale("Base64 decodes right away because it is public transport formatting, not encryption!", true);
+      await humanClick(document.getElementById("hh-right-ans"));
+
+      await speakNaturalFemale("Now we open Tab 2 and type our header probe command out letter by letter.", true);
+      await humanClick(document.getElementById("tab-btn-terminal"));
+      const cmdStr = `curl -I ${window.location.origin}/api/challenge/1`;
+      await humanTypeInto(document.getElementById("term-input"), cmdStr, 65);
+      document.getElementById("term-input").value = "";
+      writeTerm(`kali@wsl:~$ ${cmdStr}`);
+      const liveFlag = await submitKaliCommand(cmdStr);
+
+      if (liveFlag) {
+        await speakNaturalFemale(
+          "There is our live flag! On Class 2, you will switch to Burp Suite Repeater with zero curl—let's unlock it!",
+          true
+        );
+        await humanTypeInto(document.getElementById("flag-input"), liveFlag, 75);
+        await humanClick(document.getElementById("verify-flag-btn"));
+      }
+    } else {
+      await speakNaturalFemale(
+        `Let's look at Class ${m.num} together. Focus on the ${MECHANIC_LABELS[m.mechanic]} check first, then switch to Tab 2 for ${m.challengeMode}!`,
+        true
+      );
+      const firstControl = document.querySelector("#tab-sim .pkt-row, #tab-sim .sim-select, #tab-sim .sim-input, #tab-sim .choice-btn");
+      if (firstControl) await moveHumanCursorTo(firstControl);
+    }
+  } finally {
+    cursor.classList.remove("visible");
+    demoRunning = false;
+    document.getElementById("subtitle-bar").classList.remove("active-demo");
+  }
+}
+
+document.getElementById("auto-demo-btn").addEventListener("click", () => runHumanGuidedAssist(true));
+
+/* CELEBRATION MODAL */
+function triggerCelebration(mission) {
+  const pack = CELEBRATIONS[(mission.num - 1) % CELEBRATIONS.length];
+  const stage = document.getElementById("dancing-stage");
+  stage.innerHTML = "";
+  pack.emojis.forEach((em, i) => {
+    const span = document.createElement("span");
+    span.className = `dancer dance-${i % 5}`;
+    span.textContent = em;
+    stage.appendChild(span);
+  });
+
+  const nextNum = Math.min(300, mission.num + 1);
+  const nextCode = String(nextNum).padStart(3, "0");
+  const nextM = getMissionByNum(nextNum);
+
+  document.getElementById("celeb-headline").textContent = `CLASS #${mission.code} SOLVED!`;
+  document.getElementById("celeb-praise").textContent =
+    `${pack.praise} Next up: Class #${nextCode} switches to ${MECHANIC_LABELS[nextM.mechanic]} + ${nextM.challengeMode}!`;
+
+  const nextBtn = document.getElementById("next-class-btn");
+  nextBtn.textContent =
+    mission.num < 300
+      ? `🚀 Start Class #${nextCode} (${nextM.toolKind === "burp" ? "🦊 Burp Repeater" : "💻 Kali CLI"}) →`
+      : `👑 Completed All 300 Classes!`;
+
+  const modal = document.getElementById("celebration-modal");
+  modal.classList.add("show");
+  speakNaturalFemale(`Fantastic job! ${pack.praise}`);
+
+  nextBtn.onclick = async () => {
+    modal.classList.remove("show");
+    if (mission.num < 300) await selectMission(mission.num + 1, true);
+  };
+}
+
+/* AI CHAT & HINT ROUTER (Asking for hint in chat ALSO deducts XP and blocks when XP is 0!) */
+async function handleMentorQuery(query) {
+  const q = query.toLowerCase();
+  const m = getMission();
+  const step = getStepFor(m.num);
+
+  if (q === "hint" || q.includes("hint") || q.includes("syntax") || q.includes("command") || q.includes("answer") || q.includes("solve")) {
+    await requestPaidHint();
+    return;
+  }
+  if (q === "next" || q.includes("goal") || q.includes("what")) {
+    pushAIMessage(getStepSummaryText(m, step, isSolved(m.num)), "ai");
+    return;
+  }
+  if (q.includes("why") || q.includes("explain")) {
+    pushAIMessage(
+      `Why this matters: "${m.shortTitle}" combines ${MECHANIC_LABELS[m.mechanic]} with ${m.challengeMode} so you practice varied real-world tools instead of memorizing one command.`,
+      "ai"
+    );
+    return;
+  }
+  if (q.includes("burp") || q.includes("kali") || q.includes("tool")) {
+    pushAIMessage(
+      m.toolKind === "burp"
+        ? `Class #${m.code} uses 🦊 Burp Suite Repeater in Tab 2 (no curl needed!)—edit the raw HTTP packet by hand and click Send.`
+        : `Class #${m.code} uses 💻 WSL Kali CLI in Tab 2—type the required Linux command by hand (paste is disabled!).`,
+      "ai"
+    );
+    return;
+  }
+  pushAIMessage(`On Class #${m.code}: ${getStepSummaryText(m, step, isSolved(m.num))} (Need a syntax hint? Click 'Use Hint' for -20 XP!)`, "ai");
+}
+
+document.querySelectorAll(".prompt-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    pushAIMessage(chip.textContent, "user");
+    setTimeout(() => handleMentorQuery(chip.dataset.ask), 160);
+  });
+});
+
+document.getElementById("ai-chat-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const inp = document.getElementById("ai-chat-input");
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  pushAIMessage(text, "user");
+  setTimeout(() => handleMentorQuery(text), 180);
+});
+
+/* UI CONTROLS & FLAG VERIFICATION */
+document.querySelectorAll(".tier-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tier-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    uiFilter.tier = btn.dataset.tier;
+    renderMissionNav();
+  });
+});
+
+document.getElementById("track-select").addEventListener("change", (e) => {
+  uiFilter.track = e.target.value;
+  renderMissionNav();
+});
+
+document.getElementById("search-input").addEventListener("input", (e) => {
+  uiFilter.search = e.target.value;
+  renderMissionNav();
+});
+
+document.querySelectorAll(".stage-tab").forEach((tab) => {
+  tab.addEventListener("click", () => activateStageTab(tab.dataset.tab));
+});
+
+document.getElementById("voice-toggle").addEventListener("click", () => {
+  voiceOn = !voiceOn;
+  document.getElementById("voice-toggle").textContent = voiceOn ? "🔊" : "🔇";
+  if (!voiceOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+});
+
+document.getElementById("flag-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const m = getMission();
+  const flag = document.getElementById("flag-input").value.trim();
+  if (!flag) return;
+
+  const res = await fetch("/api/verify-flag", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ classNum: m.num, flag })
+  });
+  const result = await res.json();
+  await apiGetState();
+
+  if (result.ok) {
+    document.getElementById("flag-input").value = "";
+    hideAssistOffer();
+    renderHUDHeader();
+    renderMissionNav();
+    pushAIMessage(`🎉 +60 XP — CLASS #${m.code} SOLVED!`, "event");
+    triggerCelebration(m);
+  } else {
+    pushAIMessage(result.reason || "Check your method and try again!", "warn");
+    if ((result.wrongAttempts || 0) >= 2 && getSolvedCount() >= 3 && serverState.xp > 0) {
+      maybeOfferSmartAssist();
+    }
+  }
+});
+
+document.getElementById("config-flag-btn").addEventListener("click", async () => {
+  const pin = window.prompt("Instructor Protected Panel — Enter Server Instructor PIN:");
+  if (!pin) return;
+  const choice = window.prompt("Type 'UNLOCK_ALL' to toggle preview of all 300 classes, or enter a custom flag:", "UNLOCK_ALL");
+  if (!choice) return;
+
+  const payload =
+    choice.trim() === "UNLOCK_ALL"
+      ? { pin, action: "toggle_unlock_all" }
+      : { pin, action: "set_flag", classNum: getMission().num, customFlag: choice.trim() };
+
+  const res = await fetch("/api/instructor", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) return alert("Invalid Instructor PIN.");
+  await apiGetState();
+  renderHUDHeader();
+  renderMissionNav();
+});
+
+document.getElementById("reset-btn").addEventListener("click", async () => {
+  if (window.confirm("Reset all 300-class progress back to Class #001?")) {
+    localStorage.removeItem(CHECKPOINT_KEY);
+    await fetch("/api/reset", { method: "POST" });
+    declinedAssistForClass = {};
+    document.getElementById("ai-feed").innerHTML = "";
+    await boot();
+  }
+});
+
+setInterval(async () => {
+  if (demoRunning) return;
+  try {
+    await apiGetState();
+    renderLaptopWidget();
+  } catch (_) {}
+}, 5000);
+
+async function boot() {
+  refreshFemaleVoice();
+  await apiGetState();
+  document.getElementById("term-output").innerHTML = "";
+  writeTerm("Kratius Kali CLI ready — Type commands by hand (copy & paste disabled!).");
+  renderMissionNav();
+  renderHUDHeader();
+  renderHandsOnToolPane();
+  renderSimulator();
+  const cur = getMission();
+  setSubtitle(`Class #${cur.code} (${MECHANIC_LABELS[cur.mechanic]}): Solve the puzzle first, then complete ${cur.challengeMode}!`, false);
+  pushAIMessage(
+    "Welcome! Tools rotate across Burp Suite Repeater and Linux commands (grep, chmod, ss, curl)—commands must be typed by hand. Every hint costs 20 XP, and when your XP hits 0, hints lock until you earn more XP!",
+    "ai"
+  );
+}
+
+attachAntiPasteToCommandInputs();
+boot();
