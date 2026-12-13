@@ -1,30 +1,19 @@
-const CACHE_NAME = "kratius-lab-pwa-v8";
-const CORE_ASSETS = [
-  "./",
-  "./index.html",
-  "./styles.css",
-  "./curriculum.js",
-  "./app.js",
-  "./icon.svg",
-  "./manifest.json"
-];
+const CACHE_NAME = "kratius-lab-pwa-v9";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
-  );
+  self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
+// Always fetch fresh HTML/CSS/JS from network first (no stale mismatched cache!), fall back to cache only when offline
 self.addEventListener("fetch", (e) => {
-  // Never intercept API calls, partial HTTP Range requests, or MP3 streams (prevents HTTP 206/416 cache errors!)
   if (
     e.request.method !== "GET" ||
     e.request.url.includes("/api/") ||
@@ -34,7 +23,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((res) => {
         if (res && res.status === 200 && res.type === "basic") {
           const copy = res.clone();

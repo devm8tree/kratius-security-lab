@@ -1,3 +1,25 @@
+// Self-heal stale PWA Service Worker HTML caches immediately at startup!
+(function selfHealStaleSwCache() {
+  if ("caches" in window && !document.getElementById("open-profile-btn")) {
+    Promise.all([
+      caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))),
+      "serviceWorker" in navigator
+        ? navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        : Promise.resolve()
+    ]).finally(() => {
+      if (!sessionStorage.getItem("ksl_reloaded_v9")) {
+        sessionStorage.setItem("ksl_reloaded_v9", "1");
+        window.location.reload();
+      }
+    });
+  }
+})();
+
+function onEl(id, evt, fn) {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(evt, fn);
+}
+
 const MISSIONS = window.KRATIUS_MISSIONS;
 const CELEBRATIONS = window.KRATIUS_CELEBRATIONS;
 
@@ -128,8 +150,8 @@ function pushAIMessage(text, kind = "ai") {
   div.textContent = text;
   feed.appendChild(div);
   feed.scrollTop = feed.scrollHeight;
-  const mentorPanel = document.getElementById("panel-mentor");
-  if (mentorPanel && !mentorPanel.classList.contains("mobile-view-active") && window.innerWidth <= 960) {
+  const isMentorVisible = document.body.classList.contains("mob-show-mentor");
+  if (!isMentorVisible && window.innerWidth <= 960) {
     const dot = document.getElementById("mentor-unread-dot");
     if (dot) dot.style.display = "block";
   }
@@ -1701,23 +1723,18 @@ function playUiChime(kind = "step") {
   } catch (_) {}
 }
 
-// 2. Cross-Platform Mobile Bottom Navigation
+// 2. Cross-Platform Mobile Bottom Navigation (Fail-Safe body class toggle)
 function setMobileScreen(target) {
-  const classesP = document.getElementById("panel-classes");
-  const workP = document.getElementById("panel-workbench");
-  const mentorP = document.getElementById("panel-mentor");
-
-  [classesP, workP, mentorP].forEach((p) => p && p.classList.remove("mobile-view-active"));
+  document.body.classList.remove("mob-show-classes", "mob-show-mentor");
   document.querySelectorAll(".mob-nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.mob === target));
 
   if (target === "classes") {
-    classesP.classList.add("mobile-view-active");
+    document.body.classList.add("mob-show-classes");
   } else if (target === "mentor") {
-    mentorP.classList.add("mobile-view-active");
+    document.body.classList.add("mob-show-mentor");
     const dot = document.getElementById("mentor-unread-dot");
     if (dot) dot.style.display = "none";
   } else {
-    workP.classList.add("mobile-view-active");
     if (target === "toolkit") activateStageTab("toolkit");
     else if (target === "arena") activateStageTab("arena");
     else if (target === "skills") {
@@ -1752,10 +1769,11 @@ function initTheme() {
   const btn = document.getElementById("theme-toggle-btn");
   if (btn) btn.textContent = saved === "light" ? "☀️" : "🌙";
 }
-document.getElementById("theme-toggle-btn").addEventListener("click", () => {
+onEl("theme-toggle-btn", "click", () => {
   const isLight = document.body.classList.toggle("theme-light");
   localStorage.setItem(THEME_KEY, isLight ? "light" : "dark");
-  document.getElementById("theme-toggle-btn").textContent = isLight ? "☀️" : "🌙";
+  const tBtn = document.getElementById("theme-toggle-btn");
+  if (tBtn) tBtn.textContent = isLight ? "☀️" : "🌙";
 });
 
 // 5. Daily Study Streak Counter
@@ -1914,7 +1932,7 @@ function renderSkillsAndBadges() {
   }
 }
 
-document.getElementById("print-cert-btn").addEventListener("click", () => {
+onEl("print-cert-btn", "click", () => {
   renderSkillsAndBadges();
   window.print();
 });
@@ -1935,14 +1953,14 @@ function loadCurrentClassNote() {
   if (h) h.textContent = `📝 Field Notes — ${m.title}`;
   if (inp) inp.value = notes[m.code] || "";
 }
-document.getElementById("save-note-btn").addEventListener("click", () => {
+onEl("save-note-btn", "click", () => {
   const m = getMission();
   const notes = getAllNotes();
   notes[m.code] = document.getElementById("class-note-input").value;
   localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
   pushAIMessage(`💾 Saved your field note for Class #${m.code}!`, "event");
 });
-document.getElementById("export-notes-btn").addEventListener("click", () => {
+onEl("export-notes-btn", "click", () => {
   const notes = getAllNotes();
   const keys = Object.keys(notes).filter((k) => notes[k].trim()).sort();
   if (!keys.length) {
@@ -1993,7 +2011,7 @@ const FLASH_DRILLS = [
 ];
 let drillIndex = 0;
 
-document.getElementById("open-drill-btn").addEventListener("click", () => {
+onEl("open-drill-btn", "click", () => {
   const item = FLASH_DRILLS[drillIndex % FLASH_DRILLS.length];
   drillIndex++;
   document.getElementById("drill-question").textContent = item.q;
@@ -2037,7 +2055,7 @@ document.getElementById("open-drill-btn").addEventListener("click", () => {
   document.getElementById("drill-modal").classList.add("show");
 });
 
-document.getElementById("close-drill-btn").addEventListener("click", () => {
+onEl("close-drill-btn", "click", () => {
   document.getElementById("drill-modal").classList.remove("show");
 });
 
@@ -2049,15 +2067,16 @@ window.addEventListener("beforeinstallprompt", (e) => {
   const btn = document.getElementById("install-pwa-btn");
   if (btn) btn.style.display = "inline-block";
 });
-document.getElementById("install-pwa-btn").addEventListener("click", async () => {
+onEl("install-pwa-btn", "click", async () => {
   if (!deferredPwaPrompt) return;
   deferredPwaPrompt.prompt();
   await deferredPwaPrompt.userChoice;
   deferredPwaPrompt = null;
-  document.getElementById("install-pwa-btn").style.display = "none";
+  const ib = document.getElementById("install-pwa-btn");
+  if (ib) ib.style.display = "none";
 });
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => reg.update()).catch(() => {});
 }
 
 // 11. Public Multi-Learner Profile, Career Path & Cross-Device Save Code Sync
@@ -2110,10 +2129,10 @@ function openProfileModal() {
   document.getElementById("profile-modal").classList.add("show");
 }
 
-document.getElementById("open-profile-btn").addEventListener("click", openProfileModal);
-document.getElementById("sync-progress-btn").addEventListener("click", openProfileModal);
-document.getElementById("edit-cert-name-btn").addEventListener("click", openProfileModal);
-document.getElementById("close-profile-btn").addEventListener("click", () => {
+onEl("open-profile-btn", "click", openProfileModal);
+onEl("sync-progress-btn", "click", openProfileModal);
+onEl("edit-cert-name-btn", "click", openProfileModal);
+onEl("close-profile-btn", "click", () => {
   document.getElementById("profile-modal").classList.remove("show");
 });
 
@@ -2124,7 +2143,7 @@ document.querySelectorAll(".av-choice").forEach((btn) => {
   });
 });
 
-document.getElementById("save-profile-btn").addEventListener("click", () => {
+onEl("save-profile-btn", "click", () => {
   const activeAv = document.querySelector(".av-choice.active");
   const cleanName = document.getElementById("prof-name-input").value.trim() || "Cyber Trainee";
   const pathVal = document.getElementById("prof-path-select").value;
@@ -2150,7 +2169,7 @@ function checksumStr(str) {
   return (h >>> 0).toString(16).toUpperCase();
 }
 
-document.getElementById("export-sync-btn").addEventListener("click", async () => {
+onEl("export-sync-btn", "click", async () => {
   const bundle = JSON.stringify({
     profile: loadProfile(),
     notes: getAllNotes(),
@@ -2173,7 +2192,7 @@ document.getElementById("export-sync-btn").addEventListener("click", async () =>
   }
 });
 
-document.getElementById("import-sync-btn").addEventListener("click", async () => {
+onEl("import-sync-btn", "click", async () => {
   const raw = document.getElementById("sync-code-input").value.trim();
   const parts = raw.split(".");
   if (parts.length !== 3 || parts[0] !== "KSLSYNC" || checksumStr(parts[1]) !== parts[2]) {
@@ -2305,7 +2324,7 @@ function renderGlossary(filterText = "") {
     .map(([term, desc]) => `<div class="glossary-item"><strong>${term}</strong><span>${desc}</span></div>`)
     .join("");
 }
-document.getElementById("glossary-search").addEventListener("input", (e) => renderGlossary(e.target.value));
+onEl("glossary-search", "input", (e) => renderGlossary(e.target.value));
 
 // 14. Timed CTF Exam Arena + Personal Best Hall of Fame + Share Progress
 const ARENA_BANK = {
@@ -2438,7 +2457,7 @@ document.querySelectorAll(".start-arena-btn").forEach((btn) => {
   });
 });
 
-document.getElementById("share-progress-btn").addEventListener("click", async () => {
+onEl("share-progress-btn", "click", async () => {
   const p = loadProfile();
   const solvedTotal = getSolvedCount();
   const shareText = `${p.avatar} ${p.name} is training on Kratius Security Lab (${solvedTotal}/300 Classes Verified • ${serverState.xp || 0} XP • Path: ${p.path})! Join free: ${window.location.href}`;
