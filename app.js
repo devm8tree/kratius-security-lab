@@ -588,7 +588,7 @@ function getStepSummaryText(m, step, solved) {
     return `Class #${m.code} Solved! Open Class #${String(Math.min(300, m.num + 1)).padStart(3, "0")} on the left!`;
   }
   if (step === 0) return `Step 1 (Think): Solve Part 1 of the "${MECHANIC_LABELS[m.mechanic]}" puzzle below.`;
-  if (step === 1) return `Step 2 (Verify Logic): Complete the security reasoning check on the right panel.`;
+  if (step === 1) return `Step 2 (Verify Logic): Complete the security reasoning check in Step 2 below.`;
   return `Step 3 (${m.challengeMode}): ${m.challengePrompt}`;
 }
 
@@ -811,7 +811,7 @@ function renderSimulator() {
         </div>
         <div class="sim-box">
           <h4>2. Decode &amp; Think Check</h4>
-          <div id="hh-raw" class="code-view">Inspect each packet on the left to locate X-Audit-${m.code}...</div>
+          <div id="hh-raw" class="code-view">Inspect each packet in Panel 1 to locate X-Audit-${m.code}...</div>
           <button id="hh-decode" class="neon-btn" disabled>Decode Base64 Header</button>
           <div id="hh-quiz" style="display:none; margin-top:0.65rem;">
             <p style="font-size:0.78rem; margin-bottom:0.4rem; color:#fde68a;">Quick Think: Why could we decode that Base64 header without any secret key?</p>
@@ -884,7 +884,7 @@ function renderSimulator() {
         </div>
         <div class="sim-box">
           <h4>2. Server Diagnostic Response</h4>
-          <div id="mc-out" class="code-view">Pick the right Method + Content-Type on the left and test it!</div>
+          <div id="mc-out" class="code-view">Pick the right Method + Content-Type in Panel 1 and test it!</div>
         </div>
       </div>
     `;
@@ -942,7 +942,7 @@ function renderSimulator() {
         fb.textContent = `Exact match (${targetWord})! Now open Tab 2 (Kali Terminal) and search audit_${m.code}.log using grep!`;
         advanceStep(2, `Decoded cleanly! Next in Tab 2: ${m.challengePrompt}`);
       } else {
-        fb.textContent = `Not quite '${val}'—use the ASCII Lookup table on the left to decode every %XX pair!`;
+        fb.textContent = `Not quite '${val}'—use the ASCII Lookup table in Panel 1 to decode every %XX pair!`;
       }
     });
     return;
@@ -1133,7 +1133,7 @@ function renderSimulator() {
           <button class="choice-btn" data-ok="0">Delete the word 'script' once with string.replace('script','')</button>
           <button class="choice-btn" data-ok="1">Use DOM textContent / context-aware HTML entity encoding</button>
           <button class="choice-btn" data-ok="0">Check input length only in browser JavaScript</button>
-          <div id="ec-fb" class="puzzle-feedback">Type a test tag on the left, then select the strongest defense!</div>
+          <div id="ec-fb" class="puzzle-feedback">Type a test tag in Panel 1, then select the strongest defense!</div>
         </div>
       </div>
     `;
@@ -1886,6 +1886,11 @@ function setMobileScreen(target) {
     else if (target === "skills") {
       renderSkillsAndBadges();
       activateStageTab("skills");
+    } else if (target === "workbench") {
+      const activePane = document.querySelector(".stage-pane.active");
+      if (!activePane || (activePane.id !== "tab-sim" && activePane.id !== "tab-terminal")) {
+        activateStageTab("sim");
+      }
     }
   }
 }
@@ -2838,9 +2843,18 @@ function renderGlossary(filterText = "") {
   if (!box) return;
   const q = filterText.toLowerCase().trim();
   const matches = CYBER_GLOSSARY.filter(([term, desc]) => !q || term.toLowerCase().includes(q) || desc.toLowerCase().includes(q));
-  box.innerHTML = matches
-    .map(([term, desc]) => `<div class="glossary-item"><strong>${term}</strong><span>${desc}</span></div>`)
-    .join("");
+  box.innerHTML = "";
+  matches.forEach(([term, desc]) => {
+    const item = document.createElement("div");
+    item.className = "glossary-item";
+    const strong = document.createElement("strong");
+    strong.textContent = term;
+    const span = document.createElement("span");
+    span.textContent = desc;
+    item.appendChild(strong);
+    item.appendChild(span);
+    box.appendChild(item);
+  });
 }
 onEl("glossary-search", "input", (e) => renderGlossary(e.target.value));
 
@@ -2878,7 +2892,7 @@ function renderHallOfFame() {
   let list = [];
   try { list = JSON.parse(localStorage.getItem(HOF_KEY) || "[]"); } catch (_) {}
   if (!list.length) {
-    el.textContent = "Complete any CTF Exam on the left to record your official timed rank!";
+    el.textContent = "Complete any CTF Exam to record your official timed rank!";
     return;
   }
   el.textContent = list

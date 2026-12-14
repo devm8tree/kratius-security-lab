@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -44,7 +44,7 @@
       </div>
 
       <div class="quick-utility-bar">
-        <button id="sidebar-auth-btn" type="button" class="utility-pill auth-cta-pill">🔐 Sign Up / Log In</button>
+        <button id="sidebar-auth-btn" type="button" class="utility-pill auth-cta-pill">🔐 Sign In</button>
         <button id="open-drill-btn" type="button" class="utility-pill">⚡ +15 XP</button>
         <button id="sync-progress-btn" type="button" class="utility-pill" title="Account settings &amp; device sync">⚙ Account</button>
         <button id="install-pwa-btn" type="button" class="utility-pill" style="display:none;">📲 App</button>
@@ -158,9 +158,9 @@
           <button class="stage-tab active" data-tab="sim" id="tab-btn-sim">1. Puzzle</button>
           <button class="stage-tab" data-tab="terminal" id="tab-btn-terminal">2. Hands-On Tool</button>
           <button class="stage-tab" data-tab="arena" id="tab-btn-arena">⚔️ CTF Exam</button>
-          <button class="stage-tab" data-tab="roadmap" id="tab-btn-roadmap">🗺 Roadmap &amp; Labs</button>
-          <button class="stage-tab" data-tab="toolkit" id="tab-btn-toolkit">🛠 Toolkit &amp; Glossary</button>
-          <button class="stage-tab" data-tab="skills" id="tab-btn-skills">🏆 Skills &amp; Cert</button>
+          <button class="stage-tab" data-tab="roadmap" id="tab-btn-roadmap">🗺 Roadmap</button>
+          <button class="stage-tab" data-tab="toolkit" id="tab-btn-toolkit">🛠 Tools</button>
+          <button class="stage-tab" data-tab="skills" id="tab-btn-skills">🏆 Skills</button>
           <button class="stage-tab" data-tab="notes" id="tab-btn-notes">📝 Notes</button>
         </div>
 
@@ -201,7 +201,7 @@
             </div>
             <div class="sim-box">
               <h4>Server Raw HTTP Response</h4>
-              <div id="burp-raw-output" class="code-view">Edit the raw HTTP packet on the left and click Send!</div>
+              <div id="burp-raw-output" class="code-view">Edit the raw HTTP packet in Panel 1 and click Send!</div>
             </div>
           </div>
         </div>
@@ -236,7 +236,7 @@
 
             <div class="sim-box">
               <h4>🏆 Personal Best &amp; Shareable Rank Card</h4>
-              <div id="hall-of-fame-list" class="code-view">Complete any CTF Exam on the left to record your official timed rank!</div>
+              <div id="hall-of-fame-list" class="code-view">Complete any CTF Exam to record your official timed rank!</div>
               <button id="share-progress-btn" type="button" class="neon-btn secondary">📣 Share My Academy Progress</button>
             </div>
           </div>
@@ -312,7 +312,7 @@
                   <h4>2. Converted Output</h4>
                   <button type="button" class="mini-chip" id="tk-copy-out-btn">📋 Copy Output</button>
                 </div>
-                <div id="tk-output" class="code-view tk-output-box">Pick a sample above or enter text on the left, then click any operation!</div>
+                <div id="tk-output" class="code-view tk-output-box">Pick a sample or enter text in Panel 1, then click any operation!</div>
               </div>
             </div>
           </div>
@@ -663,7 +663,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="curriculum.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
