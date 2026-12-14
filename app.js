@@ -151,7 +151,7 @@ function pushAIMessage(text, kind = "ai") {
   feed.appendChild(div);
   feed.scrollTop = feed.scrollHeight;
   const isMentorVisible = document.body.classList.contains("mob-show-mentor");
-  if (!isMentorVisible && window.innerWidth <= 960) {
+  if (!isMentorVisible && window.innerWidth <= 1024) {
     const dot = document.getElementById("mentor-unread-dot");
     if (dot) dot.style.display = "block";
   }
@@ -646,6 +646,14 @@ function renderHUDHeader() {
   const authBtn = document.getElementById("sidebar-auth-btn");
   if (authBtn) {
     authBtn.textContent = logged ? `✓ @${getActiveSession().loginId}` : `🔐 Sign Up / Log In`;
+  }
+  const mobXp = document.getElementById("mob-xp-mini");
+  if (mobXp) {
+    mobXp.textContent = `${serverState.xp} XP • Class #${m.code}`;
+  }
+  const mobAuth = document.getElementById("mob-auth-mini-btn");
+  if (mobAuth) {
+    mobAuth.textContent = logged ? `✓ @${getActiveSession().loginId}` : `🔐 Sign Up`;
   }
 
   const hintChip = document.getElementById("buy-hint-chip");
@@ -1901,17 +1909,77 @@ document.querySelectorAll(".sym-key").forEach((btn) => {
 });
 
 // 4. Theme Switcher (Cyber Midnight vs High-Contrast Daylight)
+function syncThemeButtons(isLight) {
+  const icon = isLight ? "☀️" : "🌙";
+  const b1 = document.getElementById("theme-toggle-btn");
+  const b2 = document.getElementById("mob-theme-mini-btn");
+  if (b1) b1.textContent = icon;
+  if (b2) b2.textContent = icon;
+}
 function initTheme() {
   const saved = localStorage.getItem(THEME_KEY) || "dark";
-  document.body.classList.toggle("theme-light", saved === "light");
-  const btn = document.getElementById("theme-toggle-btn");
-  if (btn) btn.textContent = saved === "light" ? "☀️" : "🌙";
+  const isLight = saved === "light";
+  document.body.classList.toggle("theme-light", isLight);
+  syncThemeButtons(isLight);
 }
-onEl("theme-toggle-btn", "click", () => {
+function toggleThemeMode() {
   const isLight = document.body.classList.toggle("theme-light");
   localStorage.setItem(THEME_KEY, isLight ? "light" : "dark");
-  const tBtn = document.getElementById("theme-toggle-btn");
-  if (tBtn) tBtn.textContent = isLight ? "☀️" : "🌙";
+  syncThemeButtons(isLight);
+}
+onEl("theme-toggle-btn", "click", toggleThemeMode);
+onEl("mob-theme-mini-btn", "click", toggleThemeMode);
+onEl("mob-auth-mini-btn", "click", () => {
+  if (isLoggedIn()) openProfileModal();
+  else openAuthModal("signup");
+});
+
+// 4b. Organized Toolkit Sub-Navigation, Sample Chips, Copy Output & chmod Presets
+document.querySelectorAll(".tk-sub-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.tk;
+    document.querySelectorAll(".tk-sub-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tk-subpane").forEach((p) => p.classList.toggle("active", p.id === `tk-pane-${key}`));
+  });
+});
+
+document.querySelectorAll(".tk-sample").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const inp = document.getElementById("tk-input");
+    if (inp) inp.value = chip.dataset.val;
+  });
+});
+
+onEl("tk-clear-btn", "click", () => {
+  const inp = document.getElementById("tk-input");
+  const out = document.getElementById("tk-output");
+  if (inp) inp.value = "";
+  if (out) out.textContent = "Cleared! Enter text or pick a sample above.";
+});
+
+onEl("tk-copy-out-btn", "click", async () => {
+  const out = document.getElementById("tk-output");
+  if (!out || !out.textContent.trim()) return;
+  try {
+    await navigator.clipboard.writeText(out.textContent);
+    const btn = document.getElementById("tk-copy-out-btn");
+    if (btn) {
+      btn.textContent = "✓ Copied!";
+      setTimeout(() => (btn.textContent = "📋 Copy Output"), 1400);
+    }
+  } catch (_) {}
+});
+
+document.querySelectorAll(".chmod-preset").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const digits = chip.dataset.mode.split("").map(Number);
+    document.querySelectorAll(".chmod-cb").forEach((cb) => {
+      const who = Number(cb.dataset.who);
+      const val = Number(cb.dataset.val);
+      cb.checked = Boolean(digits[who] & val);
+    });
+    updateChmodCalc();
+  });
 });
 
 // 5. Daily Study Streak Counter

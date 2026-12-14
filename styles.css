@@ -1022,3 +1022,378 @@ body.theme-light .celebration-card p {
   color: var(--muted);
   font-weight: 600;
 }
+
+/* =========================================================================
+   ORGANIZED TOOLKIT WORKSPACE & POLISHED MOBILE / TABLET LAB LAYOUT (v11)
+   ========================================================================= */
+.mobile-top-strip {
+  display: none;
+}
+
+.topbar-action-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+/* ORGANIZED TOOLKIT SUB-NAVIGATION */
+.toolkit-subnav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+  background: rgba(15, 23, 42, 0.45);
+  padding: 0.35rem;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+}
+
+.tk-sub-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  padding: 0.52rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: center;
+}
+
+.tk-sub-btn:hover {
+  color: var(--text);
+  background: rgba(34, 211, 238, 0.08);
+}
+
+.tk-sub-btn.active {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(59, 130, 246, 0.18));
+  border-color: var(--cyan);
+  color: var(--cyan);
+  box-shadow: 0 2px 10px rgba(34, 211, 238, 0.16);
+}
+
+.tk-subpane {
+  display: none;
+}
+.tk-subpane.active {
+  display: block;
+}
+
+.tk-workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.tk-card {
+  padding: 0.95rem;
+  border-radius: 12px;
+}
+
+.tk-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+
+.tk-card-head h4 {
+  margin-bottom: 0;
+}
+
+.tk-sample-row {
+  display: flex;
+  gap: 0.32rem;
+  flex-wrap: wrap;
+}
+
+.mini-chip {
+  background: rgba(34, 211, 238, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--cyan);
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 0.24rem 0.52rem;
+  border-radius: 99px;
+  cursor: pointer;
+}
+.mini-chip:hover {
+  background: rgba(34, 211, 238, 0.24);
+}
+
+.tk-group-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0.2rem 0 0.45rem;
+}
+
+.tk-output-box {
+  min-height: 185px;
+  margin-bottom: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* CLEAN CHMOD CARDS & HTTP STATUS REFERENCE GRID */
+.chmod-cards-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 0.7rem;
+}
+
+.chmod-col {
+  background: rgba(15, 23, 42, 0.38);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 0.55rem;
+}
+
+body.theme-light .chmod-col,
+body.theme-light .toolkit-subnav {
+  background: #f1f5f9;
+}
+
+.chmod-col-title {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--cyan);
+  margin-bottom: 0.42rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.chmod-banner {
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.75rem;
+}
+
+.http-ref-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.http-pill {
+  padding: 0.55rem 0.68rem;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(15, 23, 42, 0.35);
+  font-size: 0.75rem;
+}
+body.theme-light .http-pill { background: #f8fafc; }
+.http-pill strong { display: block; font-size: 0.8rem; margin-bottom: 0.1rem; }
+.http-pill span { color: var(--muted); font-size: 0.72rem; }
+.http-pill.ok strong { color: var(--emerald); }
+.http-pill.info strong { color: var(--cyan); }
+.http-pill.warn strong { color: var(--amber); }
+.http-pill.err strong { color: #f43f5e; }
+
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+/* =========================================================================
+   BEAUTIFUL UNIFIED MOBILE & TABLET LAYOUT (<= 1024px: ALL PHONES & IPADS!)
+   ========================================================================= */
+@media (max-width: 1024px) {
+  .hud-grid {
+    display: block;
+    height: calc(100vh - 60px);
+    height: calc(100dvh - 60px - env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+
+  .workbench {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    border: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.75rem 0.9rem 1.4rem;
+    gap: 0.75rem;
+  }
+
+  .rail,
+  .ai-panel {
+    display: none;
+    width: 100%;
+    height: 100%;
+    border: none;
+    overflow-y: auto;
+    padding: 0.85rem 0.95rem 1.2rem;
+  }
+
+  body.mob-show-classes .workbench,
+  body.mob-show-mentor .workbench {
+    display: none;
+  }
+  body.mob-show-classes .rail,
+  body.mob-show-mentor .ai-panel {
+    display: flex;
+  }
+
+  /* Compact App Top Bar on Phones & Tablets */
+  .mobile-top-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.5rem 0.75rem;
+    flex-shrink: 0;
+  }
+
+  .mob-brand-mini {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .mob-brand-mini strong { display: block; font-size: 0.82rem; letter-spacing: 0.06em; line-height: 1.1; }
+  .mob-brand-mini span { display: block; font-size: 0.69rem; color: var(--cyan); font-weight: 600; }
+
+  .mob-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .mob-mini-pill {
+    background: rgba(34, 211, 238, 0.14);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    padding: 0.34rem 0.65rem;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Clean Mission Card Header on Mobile & Tablet */
+  .mission-topbar {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 0.8rem 0.9rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .topbar-right {
+    justify-content: space-between;
+    width: 100%;
+    padding-top: 0.45rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+  }
+
+  /* Single-row Smooth Pill Scroller for Tabs (No messy 3-row wrapping!) */
+  .stage-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.35rem;
+    padding: 0.48rem 0.55rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .stage-tabs::-webkit-scrollbar { display: none; }
+
+  .stage-tab {
+    border-bottom: none;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 99px;
+    padding: 0.44rem 0.82rem;
+    font-size: 0.76rem;
+    background: var(--bg-elevated);
+    flex-shrink: 0;
+  }
+
+  .stage-tab.active {
+    background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(59, 130, 246, 0.18));
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  /* Smooth single-page scroll without trapped inner scrollbars */
+  .sim-stage {
+    flex: none;
+    overflow: visible;
+    min-height: 0;
+  }
+
+  .stage-pane {
+    overflow: visible;
+    padding: 0.85rem;
+  }
+
+  .sim-grid,
+  .tk-workspace-grid,
+  .glossary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .glossary-grid {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(60px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    z-index: 9000;
+  }
+}
+
+/* PHONE-SPECIFIC POLISH (<= 600px) */
+@media (max-width: 600px) {
+  .toolkit-subnav {
+    grid-template-columns: 1fr;
+    gap: 0.32rem;
+  }
+  .chmod-cards-row,
+  .http-ref-grid {
+    grid-template-columns: 1fr;
+  }
+  .tk-output-box {
+    min-height: 110px;
+  }
+  .flag-row {
+    flex-wrap: wrap;
+  }
+  #flag-input {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  #verify-flag-btn {
+    flex: 1;
+    min-height: 42px;
+  }
+}
