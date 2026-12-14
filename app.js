@@ -244,12 +244,17 @@ async function derivePbkdf2Hex(password, saltHex) {
   return Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+const DEFAULT_SUPABASE_CONFIG = {
+  url: "https://sjguforroazhxgyzdrju.supabase.co",
+  anonKey: "sb_publishable_U7ijQrEsO9w5TN98cAERZg_zPk1wl7-"
+};
+
 function getSupabaseConfig() {
   try {
     const cfg = JSON.parse(localStorage.getItem(SUPABASE_CFG_KEY) || "null");
     if (cfg && cfg.url && cfg.anonKey) return cfg;
   } catch (_) {}
-  return null;
+  return DEFAULT_SUPABASE_CONFIG;
 }
 
 async function syncProgressToSupabase(dbObj) {
@@ -2451,6 +2456,7 @@ onEl("signup-form", "submit", async (e) => {
   try {
     const sbCfg = getSupabaseConfig();
     let sbSession = null;
+    let sbNeedsConfirm = false;
     if (sbCfg && identifier.includes("@")) {
       const sbRes = await fetch(`${sbCfg.url.replace(/\/$/, "")}/auth/v1/signup`, {
         method: "POST",
@@ -2460,7 +2466,9 @@ onEl("signup-form", "submit", async (e) => {
       const sbJson = await sbRes.json();
       if (!sbRes.ok) throw new Error(sbJson.msg || sbJson.error_description || "Supabase signup failed.");
       if (sbJson.access_token && sbJson.user) {
-        sbSession = { sbAccessToken: sbJson.access_token, sbUserId: sbJson.user.id };
+        sbSession = { sbAccessToken: sbJson.access_token, sbRefreshToken: sbJson.refresh_token || "", sbUserId: sbJson.user.id };
+      } else if (sbJson.id || (sbJson.user && sbJson.user.id)) {
+        sbNeedsConfirm = true;
       }
     }
 
@@ -2532,7 +2540,14 @@ onEl("signup-form", "submit", async (e) => {
     document.getElementById("auth-modal").classList.remove("show");
     await boot();
     playUiChime("win");
-    pushAIMessage(`🎉 Account created! Welcome aboard, ${displayName}—your progress is now saved under @${identifier}!`, "event");
+    pushAIMessage(
+      sbSession
+        ? `☁️ Cloud account created & synced! Welcome aboard, ${displayName} (@${identifier})!`
+        : sbNeedsConfirm
+          ? `🎉 Account created! Check ${identifier} for your Supabase confirmation email to enable cross-device cloud sync—you can start training right now!`
+          : `🎉 Account created! Welcome aboard, ${displayName}—your progress is now saved under @${identifier}!`,
+      "event"
+    );
   } catch (err) {
     errEl.textContent = err.message;
     errEl.style.display = "block";
@@ -2592,7 +2607,7 @@ onEl("login-form", "submit", async (e) => {
       if (!rec && !sbSession) {
         throw new Error("No account found for that email/username—create one in the Create Account tab!");
       }
-      if (rec) {
+      if (rec && !sbSession) {
         const checkHash = await derivePbkdf2Hex(password, rec.saltHex);
         if (checkHash !== rec.hashHex) {
           throw new Error("Incorrect password—please try again.");

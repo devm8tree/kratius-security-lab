@@ -17,8 +17,11 @@ create table if not exists public.kratius_learners (
 
 alter table public.kratius_learners enable row level security;
 
+drop policy if exists "Learners manage own progress" on public.kratius_learners;
+
 create policy "Learners manage own progress"
   on public.kratius_learners
   for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
