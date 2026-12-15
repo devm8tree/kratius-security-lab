@@ -3858,12 +3858,44 @@ async function requestKratiusNotifPermission() {
   }
 }
 
+function showInAppNotifToast(title, body) {
+  let toast = document.getElementById("kratius-notif-toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "kratius-notif-toast";
+    toast.style.cssText =
+      "position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;max-width:420px;width:92%;" +
+      "background:linear-gradient(135deg,#0f172a,#1e293b);border:1.5px solid #22d3ee;border-radius:14px;" +
+      "padding:0.78rem 1rem;box-shadow:0 16px 40px rgba(0,0,0,0.65);color:#f8fafc;cursor:pointer;" +
+      "transition:opacity 0.25s ease,transform 0.25s ease;";
+    toast.addEventListener("click", () => toast.remove());
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = "";
+  const strong = document.createElement("strong");
+  strong.style.cssText = "display:block;font-size:0.84rem;color:#22d3ee;margin-bottom:0.2rem;";
+  strong.textContent = title;
+  const p = document.createElement("div");
+  p.style.cssText = "font-size:0.78rem;color:#e2e8f0;line-height:1.4;";
+  p.textContent = body;
+  toast.appendChild(strong);
+  toast.appendChild(p);
+  clearTimeout(toast._hideTimer);
+  toast._hideTimer = setTimeout(() => {
+    if (toast && toast.parentNode) toast.remove();
+  }, 5500);
+}
+
 async function sendKratiusNotification(title, body, tag = "kratius-study") {
+  // Always show a sleek top-of-screen banner immediately so user sees instant confirmation even if OS Focus Assist/DND is on!
+  showInAppNotifToast(title, body);
+  playUiChime("step");
+
   if (!("Notification" in window) || Notification.permission !== "granted") return false;
   try {
     if ("serviceWorker" in navigator) {
-      const reg = await navigator.serviceWorker.ready;
-      if (reg && reg.showNotification) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.active && reg.showNotification) {
         await reg.showNotification(title, {
           body,
           icon: "icon.svg",
@@ -3874,6 +3906,8 @@ async function sendKratiusNotification(title, body, tag = "kratius-study") {
         return true;
       }
     }
+  } catch (_) {}
+  try {
     new Notification(title, { body, icon: "icon.svg", tag });
     return true;
   } catch (_) {
@@ -4053,13 +4087,21 @@ onEl("prof-vibe-select", "change", async (e) => {
   await renderProfileNotifUI();
 });
 
+function setNotifModalFeedback(msg, isWarn = false) {
+  const statusEl = document.getElementById("notif-status-text");
+  if (!statusEl) return;
+  statusEl.textContent = msg;
+  statusEl.style.color = isWarn ? "#fbbf24" : "#34d399";
+  statusEl.style.fontWeight = "600";
+}
+
 onEl("enable-notifs-btn", "click", async () => {
   const prefs = loadVibePrefs();
   if (prefs.notifsEnabled && "Notification" in window && Notification.permission === "granted") {
     prefs.notifsEnabled = false;
     saveVibePrefs(prefs);
     await renderProfileNotifUI();
-    pushAIMessage("🔕 Phone notifications paused. You can re-enable them anytime in Account.", "event");
+    setNotifModalFeedback("🔕 Notifications paused. Click Enable anytime to resume.");
     return;
   }
   const perm = await requestKratiusNotifPermission();
@@ -4071,23 +4113,36 @@ onEl("enable-notifs-btn", "click", async () => {
     if (coIn && coIn.value.trim()) prefs.country = coIn.value.trim();
     saveVibePrefs(prefs);
     await renderProfileNotifUI();
-    sendKratiusNotification("🔔 Kratius Notifications Active!", "We'll send motivating nudges to keep your daily cyber streak alive!");
+    setNotifModalFeedback("✅ Phone & browser notifications enabled! Test popup sent.");
+    await sendKratiusNotification("🔔 Kratius Notifications Active!", "We'll send motivating nudges to keep your daily cyber streak alive!", "kratius-enabled");
+    subscribeClosedAppWebPush(prefs);
     pushAIMessage("🔔 Phone notifications enabled! Kratius Mentor will keep your streak motivated.", "event");
+  } else if (perm === "unsupported") {
+    setNotifModalFeedback("📱 On iPhone/iPad Safari: tap Share → 'Add to Home Screen' first, then open the installed app to enable native OS notifications! (In-app reminders still work.)", true);
+    showInAppNotifToast("📱 Install to Home Screen", "On iPhone/iPad, tap Share → Add to Home Screen to unlock native phone notifications!");
   } else {
-    pushAIMessage("⚠️ Browser blocked notification permission—allow notifications in browser settings to receive phone pop-ups.", "warn");
+    setNotifModalFeedback("⚠️ Browser notifications are blocked for this site. Click the 🔒 lock/tune icon next to the URL → set Notifications to 'Allow' → click Enable again!", true);
+    showInAppNotifToast("⚠️ Notifications Blocked by Browser", "Click the 🔒 icon next to the URL bar, set Notifications → Allow, then click Enable again!");
   }
 });
 
 onEl("test-notif-btn", "click", async () => {
-  const perm = await requestKratiusNotifPermission();
-  if (perm !== "granted") {
-    pushAIMessage("Click 'Enable Phone Notifications' first and allow permission in your browser!", "warn");
-    return;
-  }
   const prefs = loadVibePrefs();
   const copy = getMotivationCopy(prefs.vibe);
-  await sendKratiusNotification(copy.title, copy.body, "kratius-test");
-  pushAIMessage("✨ Test notification sent!", "event");
+  const perm = await requestKratiusNotifPermission();
+  if (perm === "granted") {
+    prefs.notifsEnabled = true;
+    saveVibePrefs(prefs);
+    await renderProfileNotifUI();
+    await sendKratiusNotification(copy.title, copy.body, "kratius-test");
+    setNotifModalFeedback("✨ Test notification sent! (If you don't see a system popup on Windows/Phone, check that Do Not Disturb / Focus Assist is off.)");
+  } else if (perm === "unsupported") {
+    showInAppNotifToast(copy.title, copy.body);
+    setNotifModalFeedback("📱 Preview banner shown above! For OS lock-screen alerts on iPhone/iPad, add Kratius Lab to your Home Screen first.", true);
+  } else {
+    showInAppNotifToast(copy.title, copy.body);
+    setNotifModalFeedback("⚠️ Preview banner shown above! To also get OS popups outside the browser, click 🔒 in the URL bar → Allow Notifications.", true);
+  }
 });
 
 onEl("save-vibe-btn", "click", async () => {
