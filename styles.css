@@ -1539,13 +1539,19 @@ body.theme-light .http-pill { background: #f8fafc; }
 .lv-controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.45rem;
   padding: 0.5rem 0.7rem;
   background: #0b1120;
   border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
+.lv-controls button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .lv-scrubber {
   flex: 1;
+  min-width: 110px;
   accent-color: #22d3ee;
   cursor: pointer;
 }
@@ -1623,5 +1629,13 @@ body.theme-light .http-pill { background: #f8fafc; }
   }
   .lv-big-play {
     padding: 0.65rem 1rem;
+  }
+  .lv-scrubber {
+    flex: 1 1 100%;
+    order: -1;
+    margin-bottom: 0.15rem;
+  }
+  .lv-time {
+    margin-left: auto;
   }
 }

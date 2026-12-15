@@ -3489,7 +3489,7 @@ function playLessonVideo() {
   if (playBtn) playBtn.textContent = "⏸ Pause";
   if (!lvVoiceMuted && lvTime < 1) {
     const m = getMission();
-    const clipKey = `mech_${m.mechanic.replace(/-/g, "_")}`;
+    const clipKey = `mech_${m.mechanic}`;
     playNeuralClip(clipKey, `Class #${m.code}: ${m.shortTitle}`, true);
   }
   lvRafId = requestAnimationFrame(lvTick);
