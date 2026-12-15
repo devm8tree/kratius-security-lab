@@ -257,6 +257,37 @@ function getSupabaseConfig() {
   return DEFAULT_SUPABASE_CONFIG;
 }
 
+function getDeviceLabel() {
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return "iPhone / iPad";
+  if (/Android/i.test(ua)) return "Android Phone";
+  if (/Windows/i.test(ua)) return "Windows Desktop";
+  if (/Mac/i.test(ua)) return "macOS";
+  return "Linux / Web";
+}
+
+function reportAdminEvent(event, extra = {}) {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !cfg.url) return;
+  const sess = getActiveSession();
+  const prof = loadProfile();
+  const payload = {
+    event,
+    displayName: extra.displayName || (sess && sess.displayName) || prof.name || "Guest Trainee",
+    loginId: extra.loginId || (sess && sess.loginId) || "guest",
+    careerPath: extra.careerPath || (sess && sess.careerPath) || prof.path || "Full-Stack Cyber",
+    xp: serverState.xp || 0,
+    solvedCount: getSolvedCount(),
+    device: getDeviceLabel(),
+    ...extra
+  };
+  fetch(`${cfg.url.replace(/\/$/, "")}/functions/v1/kratius-admin-telemetry`, {
+    method: "POST",
+    headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).catch(() => {});
+}
+
 async function syncProgressToSupabase(dbObj) {
   const cfg = getSupabaseConfig();
   const sess = getActiveSession();
@@ -1975,6 +2006,7 @@ document.getElementById("flag-form").addEventListener("submit", async (e) => {
     renderHUDHeader();
     renderMissionNav();
     pushAIMessage(`🎉 +60 XP — CLASS #${m.code} SOLVED!`, "event");
+    reportAdminEvent("class_solved", { classCode: m.code, classTitle: m.shortTitle });
     triggerCelebration(m);
   } else {
     pushAIMessage(result.reason || "Check your method and try again!", "warn");
@@ -2720,6 +2752,7 @@ onEl("signup-form", "submit", async (e) => {
     document.getElementById("auth-modal").classList.remove("show");
     await boot();
     playUiChime("win");
+    reportAdminEvent("signup", { displayName, loginId: identifier, careerPath });
     pushAIMessage(
       sbSession
         ? `☁️ Cloud account created & synced! Welcome aboard, ${displayName} (@${identifier})!`
@@ -2820,6 +2853,7 @@ onEl("login-form", "submit", async (e) => {
     document.getElementById("auth-modal").classList.remove("show");
     await boot();
     playUiChime("step");
+    reportAdminEvent("login", { loginId: identifier, displayName: loadProfile().name });
     pushAIMessage(`🔐 Welcome back, ${loadProfile().name}! Loaded your saved progress.`, "event");
   } catch (err) {
     errEl.textContent = err.message;
@@ -3128,6 +3162,12 @@ function renderArenaQuestion() {
 
 async function finishArenaExam() {
   stopArenaClock();
+  if (arenaState) {
+    reportAdminEvent("ctf_exam", {
+      tier: arenaState.tier,
+      score: `${arenaState.score}/${arenaState.questions.length}`
+    });
+  }
   document.getElementById("arena-active").style.display = "none";
   document.getElementById("arena-lobby").style.display = "block";
   const resEl = document.getElementById("arena-result");
