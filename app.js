@@ -3063,5 +3063,524 @@ async function boot() {
   );
 }
 
+// 15. Simple 24s Class Walkthrough Video Player + Bite-Sized Plain-English Quick Notes
+const LESSON_NOTES_BY_MECHANIC = {
+  "header-hunt": {
+    learn: "How browsers and APIs attach hidden metadata inside HTTP response headers, and why Base64 is public formatting rather than encryption.",
+    why: "Security analysts inspect raw HTTP headers every day to spot leaked debug info, missing protections, and API behaviors hidden from the visual page.",
+    step1: "In Tab 1 (Puzzle), inspect the captured packets in Panel 1 to spot the API response carrying the X-Audit header, then decode it and answer the quick reasoning check.",
+    step2: "In Tab 2 (Hands-On Tool), type the verification command by hand to probe the live class endpoint and generate your unique flag.",
+    keywords: ["HTTP Headers", "Status 200 OK", "Base64 ≠ Encryption"],
+    nodeA: "Browser",
+    packet: "X-Audit: Base64",
+    nodeB: "API Server"
+  },
+  "method-composer": {
+    learn: "Why login forms and private mutations use HTTP POST with a JSON body instead of putting sensitive data in a GET URL.",
+    why: "Putting tokens or passwords in GET URLs leaks them into browser history, Wi-Fi proxies, and server access logs.",
+    step1: "In Tab 1 (Puzzle), select the right HTTP Method and Content-Type header in Panel 1 and test how the server reacts.",
+    step2: "In Tab 2 (Burp Suite Repeater), edit the raw HTTP request by hand to send a valid POST JSON packet and receive your live flag.",
+    keywords: ["GET vs POST", "Content-Type: JSON", "Burp Repeater"],
+    nodeA: "Client Form",
+    packet: "POST /api (JSON)",
+    nodeB: "App Backend"
+  },
+  "url-cipher-lab": {
+    learn: "How URL percent-encoding (%XX hex bytes) safely transports special characters across web addresses and logs.",
+    why: "Understanding encoding lets you read web logs accurately and spot obfuscated input before it causes parser confusion.",
+    step1: "In Tab 1 (Puzzle), open the ASCII Hex Lookup Table in Panel 1 and translate the %XX alert tag into plain text.",
+    step2: "In Tab 2 (Kali Terminal), type the grep command by hand to search the class audit log for your decoded tag and reveal the flag.",
+    keywords: ["Percent-Encoding", "ASCII Hex", "Kali grep"],
+    nodeA: "Encoded URL",
+    packet: "%56%45%52...",
+    nodeB: "Log Audit"
+  },
+  "header-detective": {
+    learn: "How to spot dangerous debug headers accidentally left enabled in production server responses.",
+    why: "Leaked internal hostnames, stack traces, or environment flags hand attackers a free blueprint of your backend.",
+    step1: "In Tab 1 (Puzzle), review all 4 HTTP response headers and flag the single risky debug header that exposes internal info.",
+    step2: "In Tab 2 (Burp Suite Repeater), add the required audit header to the raw HTTP request by hand and click Send.",
+    keywords: ["Information Leakage", "Debug Headers", "Response Audit"],
+    nodeA: "Web Server",
+    packet: "X-Debug Leak!",
+    nodeB: "Security Audit"
+  },
+  "kali-perm-audit": {
+    learn: "How Linux file permissions (read/write/execute for Owner, Group, Others) protect private SSH keys and config files.",
+    why: "Overly open permissions like 777 or 644 let other local accounts read or tamper with sensitive credentials.",
+    step1: "In Tab 1 (Puzzle), choose the least-privilege octal mode that restricts a private key strictly to its owner.",
+    step2: "In Tab 2 (Kali Terminal), type the chmod command by hand to lock down the class key file and reveal your flag.",
+    keywords: ["Linux Permissions", "chmod 600", "Least Privilege"],
+    nodeA: "Private Key",
+    packet: "chmod 600 (-rw-------)",
+    nodeB: "Owner Only"
+  },
+  "rbac-matrix": {
+    learn: "How Role-Based Access Control (RBAC) separates public pages, logged-in user data, and admin-only actions.",
+    why: "Missing role checks on admin routes are one of the highest-impact web vulnerabilities in real-world apps.",
+    step1: "In Tab 1 (Puzzle), assign the correct least-privilege access policy to all 3 routes and run the firewall check.",
+    step2: "In Tab 2 (Kali Terminal), run the socket inspection command by hand to verify listening services and collect your flag.",
+    keywords: ["RBAC", "Least Privilege", "Listening Ports"],
+    nodeA: "User Role",
+    packet: "Policy Matrix Check",
+    nodeB: "Protected Route"
+  },
+  "encoding-context": {
+    learn: "How output encoding (turning '<' into '&lt;') stops untrusted user text from running as HTML or JavaScript.",
+    why: "Preventing Cross-Site Scripting (XSS) keeps attackers from hijacking user sessions inside the browser.",
+    step1: "In Tab 1 (Puzzle), test a sample HTML tag in Panel 1 to watch safe escaping in action, then pick the strongest defense.",
+    step2: "In Tab 2 (Hands-On Tool), complete the verification command by hand to confirm your defense and get your live flag.",
+    keywords: ["XSS Defense", "Output Encoding", "textContent"],
+    nodeA: "User Input",
+    packet: "<tag> → &lt;tag&gt;",
+    nodeB: "Safe Browser DOM"
+  },
+  "cookie-architect": {
+    learn: "How HttpOnly, Secure, and SameSite cookie flags protect login sessions from theft and cross-site forgery.",
+    why: "Without these flags, a single script bug or malicious link can steal or abuse an active user session.",
+    step1: "In Tab 1 (Puzzle), enable the protective Set-Cookie flags needed to harden the session badge and verify the policy.",
+    step2: "In Tab 2 (Hands-On Tool), run the verification step by hand to earn your live flag.",
+    keywords: ["HttpOnly", "Secure Flag", "SameSite / CSRF"],
+    nodeA: "Login Cookie",
+    packet: "HttpOnly; Secure",
+    nodeB: "Hardened Session"
+  },
+  "idor-code-review": {
+    learn: "How to spot Insecure Direct Object Reference (IDOR) bugs where code fetches a record by ID without checking ownership.",
+    why: "IDOR lets one logged-in user view or edit another customer's private invoices just by changing a number in the URL.",
+    step1: "In Tab 1 (Puzzle), inspect the backend controller code and choose the authorization check that enforces record ownership.",
+    step2: "In Tab 2 (Hands-On Tool), complete the hands-on check by hand to capture your live flag.",
+    keywords: ["IDOR / BOLA", "Ownership Check", "Code Review"],
+    nodeA: "GET /order/102",
+    packet: "owner === user.id?",
+    nodeB: "Database Row"
+  },
+  "sql-param-lab": {
+    learn: "Why Prepared Statements ('?') safely separate SQL query structure from user-supplied search input.",
+    why: "String concatenation lets untrusted text break out into raw SQL commands; parameterization eliminates SQL Injection at the root.",
+    step1: "In Tab 1 (Puzzle), compare vulnerable string-building against parameterized queries and lock in the safe query pattern.",
+    step2: "In Tab 2 (Hands-On Tool), type the verification step by hand to generate your live flag.",
+    keywords: ["SQL Injection Defense", "Prepared Statements", "Data vs Code"],
+    nodeA: "Search Input",
+    packet: "WHERE id = ? [data]",
+    nodeB: "SQL Database"
+  },
+  "jwt-claim-auditor": {
+    learn: "How JSON Web Tokens (Header.Payload.Signature) work and why servers must verify signatures and reject 'alg: none'.",
+    why: "Trusting an unsigned JWT payload lets anyone edit their own role to admin in seconds.",
+    step1: "In Tab 1 (Puzzle), inspect the decoded JWT claims and pick the server-side validation rule that stops forged tokens.",
+    step2: "In Tab 2 (Hands-On Tool), complete the verification step by hand to reveal your live flag.",
+    keywords: ["JWT Anatomy", "Signature Verification", "Reject alg: none"],
+    nodeA: "API Token",
+    packet: "Verify HMAC / RSA",
+    nodeB: "API Gateway"
+  },
+  "cors-csp-hardener": {
+    learn: "How strict CORS origin allowlists and Content-Security-Policy (CSP) headers lock down cross-origin access and scripts.",
+    why: "Wildcard CORS with credentials lets untrusted websites silently read private data from a signed-in user's browser.",
+    step1: "In Tab 1 (Puzzle), select the hardened CORS and CSP header rules that block unauthorized origins and inline script injection.",
+    step2: "In Tab 2 (Hands-On Tool), complete the verification step by hand to receive your live flag.",
+    keywords: ["CORS Allowlist", "CSP Policy", "Browser Defense"],
+    nodeA: "External Site",
+    packet: "Origin Allowlist",
+    nodeB: "Protected API"
+  }
+};
+
+const LV_DURATION = 24; // 24 seconds (4 crisp 6-second scenes)
+let lvPlaying = false;
+let lvTime = 0;
+let lvLastTs = 0;
+let lvRafId = null;
+let lvVoiceMuted = false;
+
+function getLessonGuideData(m) {
+  const base = LESSON_NOTES_BY_MECHANIC[m.mechanic] || LESSON_NOTES_BY_MECHANIC["header-hunt"];
+  const isBurp = m.toolType === "burp";
+  return {
+    ...base,
+    toolName: isBurp ? "Burp Suite Repeater" : "Kali Linux Terminal",
+    scenes: [
+      {
+        pill: "Scene 1 / 4 • The Big Idea",
+        caption: `Class #${m.code} (${m.shortTitle}): ${base.learn}`
+      },
+      {
+        pill: "Scene 2 / 4 • Tab 1 (Puzzle)",
+        caption: `Step 1: ${base.step1}`
+      },
+      {
+        pill: `Scene 3 / 4 • Tab 2 (${isBurp ? "Burp Repeater" : "Kali CLI"})`,
+        caption: `Step 2: ${base.step2}`
+      },
+      {
+        pill: "Scene 4 / 4 • Verify Flag & Level Up",
+        caption: `Step 3: Paste or type the live KSL-${m.code}-... flag into the bottom FLAG bar and click Verify Flag to earn +60 XP & unlock Class #${String(Math.min(300, m.num + 1)).padStart(3, "0")}!`
+      }
+    ]
+  };
+}
+
+function drawRoundedBox(ctx, x, y, w, h, r, fill, stroke) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+}
+
+function drawLessonVideoFrame(t) {
+  const canvas = document.getElementById("lesson-video-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width;
+  const H = canvas.height;
+  const m = getMission();
+  const guide = getLessonGuideData(m);
+  const sceneIdx = Math.min(3, Math.floor(t / 6));
+  const localP = (t % 6) / 6; // 0..1 within current 6s scene
+
+  // Background gradient + subtle cyber grid
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#04091a");
+  bg.addColorStop(1, "#0d1633");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = "rgba(34, 211, 238, 0.06)";
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < W; gx += 32) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+  }
+  for (let gy = 0; gy < H; gy += 32) {
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  }
+
+  // Top-right class title tag
+  ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
+  ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText(`CLASS #${m.code} • ${m.tier.toUpperCase()}`, W - 20, 28);
+  ctx.textAlign = "left";
+
+  // SCENE 1: THE BIG IDEA (Animated Client -> Packet -> Server Diagram)
+  if (sceneIdx === 0) {
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 20px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(m.shortTitle, W / 2, 74);
+
+    // Left Node
+    drawRoundedBox(ctx, 52, 130, 155, 115, 14, "#0f172a", "#22d3ee");
+    ctx.fillStyle = "#22d3ee";
+    ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(guide.nodeA, 129, 178);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText("Step 1 Concept", 129, 204);
+
+    // Right Node
+    drawRoundedBox(ctx, 433, 130, 155, 115, 14, "#0f172a", "#10b981");
+    ctx.fillStyle = "#34d399";
+    ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(guide.nodeB, 510, 178);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText("Protected Goal", 510, 204);
+
+    // Connection line
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(207, 188);
+    ctx.lineTo(433, 188);
+    ctx.stroke();
+
+    // Moving Packet Pill
+    const px = 225 + ((localP * 1.4) % 1) * 185;
+    drawRoundedBox(ctx, px - 68, 166, 136, 44, 10, "#1e293b", "#fbbf24");
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "bold 12px Consolas, monospace";
+    ctx.fillText(guide.packet, px, 193);
+
+    // Bottom badge
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(`Mechanic: ${MECHANIC_LABELS[m.mechanic]}`, W / 2, 305);
+  }
+
+  // SCENE 2: TAB 1 PUZZLE GUIDE
+  if (sceneIdx === 1) {
+    ctx.fillStyle = "#22d3ee";
+    ctx.font = "bold 19px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("STEP 1: SOLVE THE TAB 1 PUZZLE", W / 2, 68);
+
+    // Panel 1 & Panel 2 mockups
+    drawRoundedBox(ctx, 50, 96, 255, 195, 12, "#0f172a", localP < 0.5 ? "#22d3ee" : "rgba(148,163,184,0.35)");
+    drawRoundedBox(ctx, 335, 96, 255, 195, 12, "#0f172a", localP >= 0.5 ? "#10b981" : "rgba(148,163,184,0.35)");
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#67e8f9";
+    ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("1. INSPECT & CHOOSE", 68, 126);
+    drawRoundedBox(ctx, 68, 144, 218, 34, 8, "#1e293b", "rgba(148,163,184,0.3)");
+    drawRoundedBox(ctx, 68, 188, 218, 34, 8, localP > 0.25 ? "rgba(34,211,238,0.2)" : "#1e293b", localP > 0.25 ? "#22d3ee" : "rgba(148,163,184,0.3)");
+    drawRoundedBox(ctx, 68, 232, 218, 34, 8, "#1e293b", "rgba(148,163,184,0.3)");
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText("• Review clues carefully", 80, 165);
+    ctx.fillText("• Pick the right option", 80, 209);
+    ctx.fillText("• No guessing needed!", 80, 253);
+
+    ctx.fillStyle = "#34d399";
+    ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("2. THINKING CHECK", 353, 126);
+    drawRoundedBox(ctx, 353, 144, 218, 72, 8, "#020617", "rgba(56,189,248,0.35)");
+    ctx.fillStyle = "#a5f3fc";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText("Why does this defense", 365, 174);
+    ctx.fillText("protect real apps?", 365, 194);
+    drawRoundedBox(ctx, 353, 230, 218, 36, 8, localP > 0.65 ? "#10b981" : "#1e293b", "#10b981");
+    ctx.fillStyle = localP > 0.65 ? "#020617" : "#e2e8f0";
+    ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(localP > 0.65 ? "✓ STEP 1 COMPLETE!" : "Verify Reasoning", 462, 253);
+
+    // Animated pointer dot
+    const cx = localP < 0.5 ? 175 : 462;
+    const cy = localP < 0.5 ? 205 : 248;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10 + Math.sin(localP * Math.PI * 6) * 3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(34, 211, 238, 0.35)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#22d3ee";
+    ctx.fill();
+  }
+
+  // SCENE 3: TAB 2 HANDS-ON TOOL (KALI CLI OR BURP REPEATER)
+  if (sceneIdx === 2) {
+    const isBurp = m.toolType === "burp";
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "bold 19px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`STEP 2: OPEN TAB 2 (${isBurp ? "BURP REPEATER" : "KALI TERMINAL"})`, W / 2, 68);
+
+    drawRoundedBox(ctx, 56, 94, 528, 206, 12, "#020617", isBurp ? "#f59e0b" : "#22d3ee");
+    // Window dots
+    ["#ef4444", "#f59e0b", "#10b981"].forEach((col, i) => {
+      ctx.beginPath(); ctx.arc(80 + i * 18, 114, 5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+    });
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "12px Consolas, monospace";
+    ctx.fillText(isBurp ? "Burp Suite Repeater — Edit Raw HTTP Packet" : "kali@kratius-academy:~$ Type By Hand (No Copy/Paste)", 142, 118);
+
+    const typedText = isBurp
+      ? "POST /api/challenge/" + m.num + " HTTP/1.1"
+      : "kali@lab:~$ <type the class command by hand>";
+    const shownLen = Math.floor(Math.min(1, localP * 1.6) * typedText.length);
+    ctx.fillStyle = "#67e8f9";
+    ctx.font = "14px Consolas, monospace";
+    ctx.fillText(typedText.slice(0, shownLen) + (Math.floor(t * 4) % 2 === 0 ? "_" : ""), 80, 165);
+
+    if (localP > 0.55) {
+      drawRoundedBox(ctx, 80, 195, 480, 74, 8, "rgba(16, 185, 129, 0.14)", "#10b981");
+      ctx.fillStyle = "#34d399";
+      ctx.font = "bold 14px Consolas, monospace";
+      ctx.fillText("HTTP/1.1 200 OK — Verification Passed!", 98, 224);
+      ctx.fillStyle = "#fde68a";
+      ctx.fillText(`X-Kratius-Flag: KSL-${m.code}-••••••••`, 98, 250);
+    }
+  }
+
+  // SCENE 4: SUBMIT FLAG & LEVEL UP
+  if (sceneIdx === 3) {
+    ctx.fillStyle = "#34d399";
+    ctx.font = "bold 20px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("STEP 3: VERIFY FLAG & UNLOCK NEXT CLASS!", W / 2, 74);
+
+    // Flag bar mockup
+    drawRoundedBox(ctx, 56, 124, 528, 64, 12, "#0f172a", "#22d3ee");
+    drawRoundedBox(ctx, 72, 138, 355, 36, 8, "#020617", "rgba(148,163,184,0.35)");
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#a5f3fc";
+    ctx.font = "bold 14px Consolas, monospace";
+    ctx.fillText(`KSL-${m.code}-••••••••`, 88, 161);
+
+    drawRoundedBox(ctx, 442, 138, 126, 36, 8, "#22d3ee", "#22d3ee");
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#020617";
+    ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("Verify Flag", 505, 161);
+
+    // Reward celebration card
+    const scaleY = Math.min(1, localP * 2);
+    if (scaleY > 0.1) {
+      drawRoundedBox(ctx, 130, 212, 380, 92, 14, "rgba(16, 185, 129, 0.16)", "#fbbf24");
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "bold 18px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("🎉 +60 XP EARNED!", W / 2, 248);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`Class #${String(Math.min(300, m.num + 1)).padStart(3, "0")} Unlocked — You're Ready!`, W / 2, 278);
+    }
+  }
+
+  // Bottom subtle progress line inside canvas
+  ctx.fillStyle = "rgba(148, 163, 184, 0.2)";
+  ctx.fillRect(0, H - 5, W, 5);
+  ctx.fillStyle = "#22d3ee";
+  ctx.fillRect(0, H - 5, (t / LV_DURATION) * W, 5);
+
+  // Sync Scene Pill, Captions, Timecode, and Scrubber
+  const scenePill = document.getElementById("lv-scene-pill");
+  const capBar = document.getElementById("lv-caption-bar");
+  const timeEl = document.getElementById("lv-time");
+  const scrub = document.getElementById("lv-scrubber");
+  if (scenePill) scenePill.textContent = guide.scenes[sceneIdx].pill;
+  if (capBar) capBar.textContent = guide.scenes[sceneIdx].caption;
+  if (timeEl) timeEl.textContent = `0:${String(Math.floor(t)).padStart(2, "0")} / 0:${LV_DURATION}`;
+  if (scrub) scrub.value = String(Math.round(t * 10));
+}
+
+function lvTick(ts) {
+  if (!lvPlaying) return;
+  if (!lvLastTs) lvLastTs = ts;
+  const dt = (ts - lvLastTs) / 1000;
+  lvLastTs = ts;
+  lvTime += dt;
+  if (lvTime >= LV_DURATION) {
+    lvTime = LV_DURATION;
+    drawLessonVideoFrame(lvTime);
+    stopLessonVideo(false);
+    const playBtn = document.getElementById("lv-play-btn");
+    if (playBtn) playBtn.textContent = "↺ Replay";
+    const big = document.getElementById("lv-big-play");
+    if (big) {
+      big.classList.remove("hidden");
+      const sm = big.querySelector("small");
+      if (sm) sm.textContent = "Replay 24s Simple Video";
+    }
+    return;
+  }
+  drawLessonVideoFrame(lvTime);
+  lvRafId = requestAnimationFrame(lvTick);
+}
+
+function playLessonVideo() {
+  if (lvTime >= LV_DURATION - 0.1) lvTime = 0;
+  lvPlaying = true;
+  lvLastTs = 0;
+  const big = document.getElementById("lv-big-play");
+  if (big) big.classList.add("hidden");
+  const playBtn = document.getElementById("lv-play-btn");
+  if (playBtn) playBtn.textContent = "⏸ Pause";
+  if (!lvVoiceMuted && lvTime < 1) {
+    const m = getMission();
+    const clipKey = `mech_${m.mechanic.replace(/-/g, "_")}`;
+    playNeuralClip(clipKey, `Class #${m.code}: ${m.shortTitle}`, true);
+  }
+  lvRafId = requestAnimationFrame(lvTick);
+}
+
+function stopLessonVideo(stopAudioToo = true) {
+  lvPlaying = false;
+  if (lvRafId) {
+    cancelAnimationFrame(lvRafId);
+    lvRafId = null;
+  }
+  if (stopAudioToo) stopNeuralAudio();
+  const playBtn = document.getElementById("lv-play-btn");
+  if (playBtn) playBtn.textContent = "▶ Play";
+  const big = document.getElementById("lv-big-play");
+  if (big) big.classList.remove("hidden");
+}
+
+function openLessonGuideModal() {
+  const m = getMission();
+  const guide = getLessonGuideData(m);
+  const badge = document.getElementById("lg-badge");
+  const title = document.getElementById("lg-title");
+  const learn = document.getElementById("lg-note-learn");
+  const why = document.getElementById("lg-note-why");
+  const stepsList = document.getElementById("lg-steps-list");
+  const kwBox = document.getElementById("lg-keywords");
+
+  if (badge) badge.textContent = `Class #${m.code} • ${m.tier} • 24s Simple Guide`;
+  if (title) title.textContent = `${m.shortTitle} — Quick Notes & Video`;
+  if (learn) learn.textContent = guide.learn;
+  if (why) why.textContent = guide.why;
+
+  if (stepsList) {
+    stepsList.innerHTML = "";
+    [
+      guide.step1,
+      guide.step2,
+      `Enter the live KSL-${m.code}-... flag in the bottom dock and click Verify Flag to earn +60 XP!`
+    ].forEach((txt) => {
+      const li = document.createElement("li");
+      li.textContent = txt;
+      stepsList.appendChild(li);
+    });
+  }
+
+  if (kwBox) {
+    kwBox.innerHTML = "";
+    guide.keywords.forEach((kw) => {
+      const span = document.createElement("span");
+      span.className = "cyber-chip subtle";
+      span.textContent = `🔑 ${kw}`;
+      kwBox.appendChild(span);
+    });
+  }
+
+  lvTime = 0;
+  stopLessonVideo(true);
+  const big = document.getElementById("lv-big-play");
+  if (big) {
+    const sm = big.querySelector("small");
+    if (sm) sm.textContent = "Watch 24s Simple Video";
+  }
+  drawLessonVideoFrame(0);
+  const modal = document.getElementById("lesson-guide-modal");
+  if (modal) modal.classList.add("show");
+}
+
+function closeLessonGuideModal() {
+  stopLessonVideo(true);
+  const modal = document.getElementById("lesson-guide-modal");
+  if (modal) modal.classList.remove("show");
+}
+
+onEl("open-lesson-guide-btn", "click", openLessonGuideModal);
+onEl("close-lesson-guide-btn", "click", closeLessonGuideModal);
+onEl("lg-start-btn", "click", closeLessonGuideModal);
+onEl("lv-big-play", "click", (e) => { e.stopPropagation(); playLessonVideo(); });
+onEl("lv-screen-wrap", "click", () => { if (lvPlaying) stopLessonVideo(true); else playLessonVideo(); });
+onEl("lv-play-btn", "click", () => { if (lvPlaying) stopLessonVideo(true); else playLessonVideo(); });
+onEl("lv-replay-btn", "click", () => { lvTime = 0; playLessonVideo(); });
+onEl("lv-scrubber", "input", (e) => {
+  lvTime = Number(e.target.value) / 10;
+  drawLessonVideoFrame(lvTime);
+});
+onEl("lv-mute-btn", "click", () => {
+  lvVoiceMuted = !lvVoiceMuted;
+  const mb = document.getElementById("lv-mute-btn");
+  if (mb) mb.textContent = lvVoiceMuted ? "🔇" : "🔊";
+  if (lvVoiceMuted) stopNeuralAudio();
+});
+
 attachAntiPasteToCommandInputs();
 boot();
