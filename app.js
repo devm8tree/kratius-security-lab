@@ -439,7 +439,7 @@ async function apiGetState() {
     ...sdb,
     isGuest: !logged,
     activeNum: logged ? (sdb.activeNum || 1) : 1,
-    unlockedMax: logged ? (sdb.unlockAll ? 300 : sdb.unlockedMax) : 1,
+    unlockedMax: logged ? (sdb.unlockAll ? 500 : sdb.unlockedMax) : 1,
     laptop: {
       hostname: isMobile ? "Mobile Lab Device" : "Cloud Browser Session",
       platform: navigator.platform || "Web Device",
@@ -590,7 +590,7 @@ const MECHANIC_LABELS = {
 
 function getStepSummaryText(m, step, solved) {
   if (solved) {
-    return `Class #${m.code} Solved! Open Class #${String(Math.min(300, m.num + 1)).padStart(3, "0")} on the left!`;
+    return `Class #${m.code} Solved! Open Class #${String(Math.min(500, m.num + 1)).padStart(3, "0")} on the left!`;
   }
   if (step === 0) return `Step 1 (Think): Solve Part 1 of the "${MECHANIC_LABELS[m.mechanic]}" puzzle below.`;
   if (step === 1) return `Step 2 (Verify Logic): Complete the security reasoning check in Step 2 below.`;
@@ -639,14 +639,14 @@ function renderHUDHeader() {
   const m = getMission();
   const step = getStepFor(m.num);
   const solved = isSolved(m.num);
-  const unlockedMax = serverState.unlockAll ? 300 : serverState.unlockedMax || 1;
+  const unlockedMax = serverState.unlockAll ? 500 : serverState.unlockedMax || 1;
   const cost = serverState.hintCost || 20;
 
   const logged = isLoggedIn();
   document.getElementById("xp-display").textContent = logged
-    ? `${serverState.xp} XP • ${unlockedMax} / 300 Unlocked`
+    ? `${serverState.xp} XP • ${unlockedMax} / 500 Unlocked`
     : `${serverState.xp} XP • Guest Preview (#001 Free)`;
-  document.getElementById("xp-fill").style.width = `${Math.max(1, Math.round((unlockedMax / 300) * 100))}%`;
+  document.getElementById("xp-fill").style.width = `${Math.max(1, Math.round((unlockedMax / 500) * 100))}%`;
 
   const authBtn = document.getElementById("sidebar-auth-btn");
   if (authBtn) {
@@ -741,8 +741,8 @@ function renderMissionNav() {
         openAuthModal(
           "signup",
           isSolved(1)
-            ? `🎉 Awesome job clearing Class #001! Create your free account (or Log In) to save your ${serverState.xp} XP and unlock Classes #002–#300!`
-            : `🔐 Classes #002–#300 require a free Kratius Academy account! Try Class #001 free, or Sign Up / Log In now.`
+            ? `🎉 Awesome job clearing Class #001! Create your free account (or Log In) to save your ${serverState.xp} XP and unlock Classes #002–#500!`
+            : `🔐 Classes #002–#500 require a free Kratius Academy account! Try Class #001 free, or Sign Up / Log In now.`
         );
         return;
       }
@@ -786,6 +786,7 @@ async function selectMission(num, announce = false) {
       `Class #${m.code} uses ${MECHANIC_LABELS[m.mechanic]} + ${m.challengeMode} (${m.toolKind === "burp" ? "Burp Repeater—no curl needed!" : "type Linux command by hand!"}).`
     );
   }
+  maybePromptStudyVibe(m.num);
 }
 
 /* =========================================================================
@@ -1598,22 +1599,22 @@ function triggerCelebration(mission) {
     stage.appendChild(span);
   });
 
-  const nextNum = Math.min(300, mission.num + 1);
+  const nextNum = Math.min(500, mission.num + 1);
   const nextCode = String(nextNum).padStart(3, "0");
   const nextM = getMissionByNum(nextNum);
 
   const guestNeedsAccount = !isLoggedIn() && mission.num === 1;
   document.getElementById("celeb-headline").textContent = `CLASS #${mission.code} SOLVED!`;
   document.getElementById("celeb-praise").textContent = guestNeedsAccount
-    ? `${pack.praise} Create your free account now to save your ${serverState.xp} XP and unlock Classes #002–#300!`
+    ? `${pack.praise} Create your free account now to save your ${serverState.xp} XP and unlock Classes #002–#500!`
     : `${pack.praise} Next up: Class #${nextCode} switches to ${MECHANIC_LABELS[nextM.mechanic]} + ${nextM.challengeMode}!`;
 
   const nextBtn = document.getElementById("next-class-btn");
   nextBtn.textContent = guestNeedsAccount
     ? `🔐 Create Free Account & Start Class #002 →`
-    : mission.num < 300
+    : mission.num < 500
     ? `🚀 Start Class #${nextCode} (${nextM.toolKind === "burp" ? "🦊 Burp Repeater" : "💻 Kali CLI"}) →`
-    : `👑 Completed All 300 Classes!`;
+    : `👑 Completed All 500 Classes!`;
 
   const modal = document.getElementById("celebration-modal");
   modal.classList.add("show");
@@ -1629,7 +1630,7 @@ function triggerCelebration(mission) {
       );
       return;
     }
-    if (mission.num < 300) await selectMission(mission.num + 1, true);
+    if (mission.num < 500) await selectMission(mission.num + 1, true);
   };
 }
 
@@ -1768,7 +1769,7 @@ document.getElementById("flag-form").addEventListener("submit", async (e) => {
           sdb.solved[String(m.num)] = true;
           sdb.steps[String(m.num)] = 3;
           sdb.xp += 60;
-          if (m.num >= sdb.unlockedMax && sdb.unlockedMax < 300) sdb.unlockedMax = m.num + 1;
+          if (m.num >= sdb.unlockedMax && sdb.unlockedMax < 500) sdb.unlockedMax = m.num + 1;
         }
         saveStaticDb(sdb);
         result = { ok: true };
@@ -2086,8 +2087,8 @@ function renderSkillsAndBadges() {
     { name: "Linux CLI & Hardening", range: [61, 100] },
     { name: "Access Control & IDOR", range: [101, 140] },
     { name: "API, SQL & JWT Defense", range: [141, 200] },
-    { name: "Zero-Trust & Identity", range: [201, 260] },
-    { name: "SOC Forensics & Grandmaster", range: [261, 300] }
+    { name: "Zero-Trust & SOC Forensics", range: [201, 300] },
+    { name: "Cloud, AI & Principal Architect", range: [301, 500] }
   ];
 
   const wrap = document.getElementById("skill-bars-wrap");
@@ -2117,7 +2118,8 @@ function renderSkillsAndBadges() {
     { icon: "🛡", title: "50 Milestone", ok: solvedTotal >= 50 },
     { icon: "🎓", title: "Beginner Grad", ok: solvedTotal >= 100 },
     { icon: "🚀", title: "Mid Tier Grad", ok: solvedTotal >= 200 },
-    { icon: "👑", title: "Grandmaster 300", ok: solvedTotal >= 300 }
+    { icon: "🏆", title: "Master 300", ok: solvedTotal >= 300 },
+    { icon: "👑", title: "Legend 500", ok: solvedTotal >= 500 }
   ];
 
   const bGrid = document.getElementById("badges-grid");
@@ -2139,7 +2141,7 @@ function renderSkillsAndBadges() {
   const sEl = document.getElementById("cert-stats-line");
   const tEl = document.getElementById("cert-tracks-line");
   if (rEl) rEl.textContent = rank;
-  if (sEl) sEl.textContent = `${solvedTotal} / 300 Classes Verified • ${serverState.xp || 0} XP`;
+  if (sEl) sEl.textContent = `${solvedTotal} / 500 Classes Verified • ${serverState.xp || 0} XP`;
   const tracksCleared = Math.floor(solvedTotal / 20);
   if (tEl) {
     tEl.textContent = tracksCleared > 0
@@ -2348,7 +2350,7 @@ function applyProfileToUI() {
   const certName = document.getElementById("cert-student-name");
   if (cEl) cEl.textContent = logged ? p.name : "Guest Trainee";
   if (aEl) aEl.textContent = logged ? p.avatar : "👤";
-  if (pEl) pEl.textContent = logged ? `Path: ${p.path}` : "Tap Sign Up to Unlock #002–#300";
+  if (pEl) pEl.textContent = logged ? `Path: ${p.path}` : "Tap Sign Up to Unlock #002–#500";
   if (certName) certName.textContent = logged ? p.name : "Guest Trainee (Sign Up to Verify)";
   const logoutBtn = document.getElementById("logout-account-btn");
   if (logoutBtn) logoutBtn.style.display = logged ? "block" : "none";
@@ -2391,7 +2393,7 @@ function openAuthModal(mode = "signup", customBannerText = "") {
   if (banner) {
     banner.textContent =
       customBannerText ||
-      "🚀 Create a free account (or Log In) to save your XP, unlock Classes #002–#300, and earn verified certificates!";
+      "🚀 Create a free account (or Log In) to save your XP, unlock Classes #002–#500, and earn verified certificates!";
   }
   const cfg = getSupabaseConfig();
   const sbUrlEl = document.getElementById("sb-url-input");
@@ -3007,7 +3009,7 @@ document.querySelectorAll(".start-arena-btn").forEach((btn) => {
 onEl("share-progress-btn", "click", async () => {
   const p = loadProfile();
   const solvedTotal = getSolvedCount();
-  const shareText = `${p.avatar} ${p.name} is training on Kratius Security Lab (${solvedTotal}/300 Classes Verified • ${serverState.xp || 0} XP • Path: ${p.path})! Join free: ${window.location.href}`;
+  const shareText = `${p.avatar} ${p.name} is training on Kratius Security Lab (${solvedTotal}/500 Classes Verified • ${serverState.xp || 0} XP • Path: ${p.path})! Join free: ${window.location.href}`;
   if (navigator.share) {
     try {
       await navigator.share({ title: "Kratius Security Lab", text: shareText, url: window.location.href });
@@ -3196,7 +3198,7 @@ let lvVoiceMuted = false;
 
 function getLessonGuideData(m) {
   const base = LESSON_NOTES_BY_MECHANIC[m.mechanic] || LESSON_NOTES_BY_MECHANIC["header-hunt"];
-  const isBurp = m.toolType === "burp";
+  const isBurp = m.toolKind === "burp";
   return {
     ...base,
     toolName: isBurp ? "Burp Suite Repeater" : "Kali Linux Terminal",
@@ -3215,7 +3217,7 @@ function getLessonGuideData(m) {
       },
       {
         pill: "Scene 4 / 4 • Verify Flag & Level Up",
-        caption: `Step 3: Paste or type the live KSL-${m.code}-... flag into the bottom FLAG bar and click Verify Flag to earn +60 XP & unlock Class #${String(Math.min(300, m.num + 1)).padStart(3, "0")}!`
+        caption: `Step 3: Paste or type the live KSL-${m.code}-... flag into the bottom FLAG bar and click Verify Flag to earn +60 XP & unlock Class #${String(Math.min(500, m.num + 1)).padStart(3, "0")}!`
       }
     ]
   };
@@ -3370,7 +3372,7 @@ function drawLessonVideoFrame(t) {
 
   // SCENE 3: TAB 2 HANDS-ON TOOL (KALI CLI OR BURP REPEATER)
   if (sceneIdx === 2) {
-    const isBurp = m.toolType === "burp";
+    const isBurp = m.toolKind === "burp";
     ctx.fillStyle = "#fbbf24";
     ctx.font = "bold 19px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
@@ -3434,7 +3436,7 @@ function drawLessonVideoFrame(t) {
       ctx.fillText("🎉 +60 XP EARNED!", W / 2, 248);
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(`Class #${String(Math.min(300, m.num + 1)).padStart(3, "0")} Unlocked — You're Ready!`, W / 2, 278);
+      ctx.fillText(`Class #${String(Math.min(500, m.num + 1)).padStart(3, "0")} Unlocked — You're Ready!`, W / 2, 278);
     }
   }
 
@@ -3582,5 +3584,357 @@ onEl("lv-mute-btn", "click", () => {
   if (lvVoiceMuted) stopNeuralAudio();
 });
 
+// 16. Daily Motivation Phone Notifications, Fun Class #4-#5 Break Check-In & 5 Daily Salah Prayer Reminders
+const VIBE_PREFS_KEY = "kratius_vibe_notifs_v17";
+const SALAH_CACHE_KEY = "kratius_salah_cache_v17";
+const SALAH_FIRED_KEY = "kratius_salah_fired_v17";
+const LAST_NUDGE_KEY = "kratius_last_nudge_ts_v17";
+
+function detectDefaultCityCountry() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const map = {
+      "Africa/Lagos": { city: "Lagos", country: "Nigeria" },
+      "Africa/Abuja": { city: "Abuja", country: "Nigeria" },
+      "Africa/Cairo": { city: "Cairo", country: "Egypt" },
+      "Africa/Accra": { city: "Accra", country: "Ghana" },
+      "Africa/Nairobi": { city: "Nairobi", country: "Kenya" },
+      "Africa/Johannesburg": { city: "Johannesburg", country: "South Africa" },
+      "Europe/London": { city: "London", country: "United Kingdom" },
+      "Europe/Paris": { city: "Paris", country: "France" },
+      "Europe/Berlin": { city: "Berlin", country: "Germany" },
+      "Asia/Riyadh": { city: "Riyadh", country: "Saudi Arabia" },
+      "Asia/Dubai": { city: "Dubai", country: "United Arab Emirates" },
+      "Asia/Karachi": { city: "Karachi", country: "Pakistan" },
+      "Asia/Jakarta": { city: "Jakarta", country: "Indonesia" },
+      "Asia/Kuala_Lumpur": { city: "Kuala Lumpur", country: "Malaysia" },
+      "Asia/Istanbul": { city: "Istanbul", country: "Turkey" },
+      "America/New_York": { city: "New York", country: "United States" },
+      "America/Chicago": { city: "Chicago", country: "United States" },
+      "America/Toronto": { city: "Toronto", country: "Canada" }
+    };
+    if (map[tz]) return map[tz];
+    if (tz.includes("/")) {
+      const parts = tz.split("/");
+      return { city: parts[parts.length - 1].replace(/_/g, " "), country: parts[0] };
+    }
+  } catch (_) {}
+  return { city: "Lagos", country: "Nigeria" };
+}
+
+function loadVibePrefs() {
+  const defLoc = detectDefaultCityCountry();
+  try {
+    const raw = JSON.parse(localStorage.getItem(VIBE_PREFS_KEY) || "null");
+    if (raw) return { vibe: "none", city: defLoc.city, country: defLoc.country, notifsEnabled: false, prompted: false, ...raw };
+  } catch (_) {}
+  return { vibe: "none", city: defLoc.city, country: defLoc.country, notifsEnabled: false, prompted: false };
+}
+
+function saveVibePrefs(obj) {
+  localStorage.setItem(VIBE_PREFS_KEY, JSON.stringify(obj));
+}
+
+async function requestKratiusNotifPermission() {
+  if (!("Notification" in window)) return "unsupported";
+  if (Notification.permission === "granted") return "granted";
+  try {
+    return await Notification.requestPermission();
+  } catch (_) {
+    return "denied";
+  }
+}
+
+async function sendKratiusNotification(title, body, tag = "kratius-study") {
+  if (!("Notification" in window) || Notification.permission !== "granted") return false;
+  try {
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && reg.showNotification) {
+        await reg.showNotification(title, {
+          body,
+          icon: "icon.svg",
+          badge: "icon.svg",
+          tag,
+          renotify: true
+        });
+        return true;
+      }
+    }
+    new Notification(title, { body, icon: "icon.svg", tag });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function fetchTodaySalahTimes(city, country) {
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const cacheKey = `${todayKey}|${city.toLowerCase()}|${country.toLowerCase()}`;
+  try {
+    const cached = JSON.parse(localStorage.getItem(SALAH_CACHE_KEY) || "null");
+    if (cached && cached.key === cacheKey && cached.timings) return cached.timings;
+  } catch (_) {}
+  try {
+    const url = `https://api.aladhan.com/v1/timingsByCity?city=${encodeURIComponent(city)}&country=${encodeURIComponent(country)}&method=2`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const t = json && json.data && json.data.timings;
+    if (!t) return null;
+    const clean = {
+      Fajr: String(t.Fajr || "").slice(0, 5),
+      Dhuhr: String(t.Dhuhr || "").slice(0, 5),
+      Asr: String(t.Asr || "").slice(0, 5),
+      Maghrib: String(t.Maghrib || "").slice(0, 5),
+      Isha: String(t.Isha || "").slice(0, 5)
+    };
+    localStorage.setItem(SALAH_CACHE_KEY, JSON.stringify({ key: cacheKey, timings: clean }));
+    return clean;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getMotivationCopy(vibe) {
+  const cur = getMission();
+  if (vibe === "muslim") {
+    return {
+      title: "🚀 Keep Your Cyber Streak Going!",
+      body: `Bismillah! Ready for 5 minutes on Class #${cur.code} (${cur.shortTitle})? Small consistent steps build mastery!`
+    };
+  }
+  if (vibe === "christian") {
+    return {
+      title: "✨ Keep Shining & Growing!",
+      body: `You're doing awesome! Jump back into Class #${cur.code} (${cur.shortTitle}) for a quick 5-minute cyber win!`
+    };
+  }
+  return {
+    title: "⚡ Kratius Security Lab — Your Next Flag Awaits!",
+    body: `Come back for 5 minutes on Class #${cur.code} (${cur.shortTitle}) and keep your daily cybersecurity streak alive!`
+  };
+}
+
+let awayNudgeTimer = null;
+document.addEventListener("visibilitychange", () => {
+  const prefs = loadVibePrefs();
+  if (!prefs.notifsEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
+
+  if (document.visibilityState === "hidden") {
+    if (awayNudgeTimer) clearTimeout(awayNudgeTimer);
+    // Gentle motivation popup if learner leaves the app open in the background while using other apps (throttled to max once every 4 hours)
+    awayNudgeTimer = setTimeout(() => {
+      const last = Number(localStorage.getItem(LAST_NUDGE_KEY) || "0");
+      if (Date.now() - last < 4 * 60 * 60 * 1000) return;
+      const copy = getMotivationCopy(prefs.vibe);
+      sendKratiusNotification(copy.title, copy.body, "kratius-daily-nudge");
+      localStorage.setItem(LAST_NUDGE_KEY, String(Date.now()));
+    }, 15 * 60 * 1000);
+  } else if (awayNudgeTimer) {
+    clearTimeout(awayNudgeTimer);
+    awayNudgeTimer = null;
+  }
+});
+
+async function checkSalahPrayerReminders() {
+  const prefs = loadVibePrefs();
+  if (prefs.vibe !== "muslim" || !prefs.city || !prefs.country) return;
+  const timings = await fetchTodaySalahTimes(prefs.city, prefs.country);
+  if (!timings) return;
+
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const todayKey = now.toISOString().slice(0, 10);
+  let fired = {};
+  try { fired = JSON.parse(localStorage.getItem(SALAH_FIRED_KEY) || "{}"); } catch (_) {}
+  if (fired.date !== todayKey) fired = { date: todayKey };
+
+  for (const prayer of ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"]) {
+    if (timings[prayer] === hhmm && !fired[prayer]) {
+      fired[prayer] = true;
+      localStorage.setItem(SALAH_FIRED_KEY, JSON.stringify(fired));
+      const msg = `🕌 Time for ${prayer} Prayer (${timings[prayer]} — ${prefs.city})! Take a peaceful break for Salah; your Kratius progress is safely saved.`;
+      pushAIMessage(msg, "event");
+      if (prefs.notifsEnabled) {
+        sendKratiusNotification(`🕌 Time for ${prayer} Prayer`, `Pause for Salah (${timings[prayer]}, ${prefs.city}). Your Kratius Security Lab progress is safely saved!`, `salah-${prayer}`);
+      }
+    }
+  }
+}
+
+setInterval(checkSalahPrayerReminders, 45000);
+
+async function renderProfileNotifUI() {
+  const prefs = loadVibePrefs();
+  const sel = document.getElementById("prof-vibe-select");
+  const locRow = document.getElementById("prof-salah-loc-row");
+  const cityIn = document.getElementById("prof-salah-city");
+  const countryIn = document.getElementById("prof-salah-country");
+  const prevBox = document.getElementById("prof-salah-times-preview");
+  const statusEl = document.getElementById("notif-status-text");
+  const enBtn = document.getElementById("enable-notifs-btn");
+
+  if (sel) sel.value = prefs.vibe || "none";
+  if (cityIn) cityIn.value = prefs.city || "";
+  if (countryIn) countryIn.value = prefs.country || "";
+  if (locRow) locRow.style.display = prefs.vibe === "muslim" ? "flex" : "none";
+
+  const perm = ("Notification" in window) ? Notification.permission : "unsupported";
+  if (enBtn) {
+    enBtn.textContent = (prefs.notifsEnabled && perm === "granted")
+      ? "✅ Notifications Active (Click to Pause)"
+      : "🔔 Enable Phone Notifications";
+  }
+  if (statusEl) {
+    statusEl.textContent = perm === "unsupported"
+      ? "Tip: Install Kratius Lab to your Home Screen for native phone notifications."
+      : (prefs.notifsEnabled && perm === "granted")
+        ? "Active! You'll get gentle study motivation nudges (and Salah times if selected) while Kratius Lab is loaded."
+        : "Turn on notifications to get friendly study nudges when you switch to other apps.";
+  }
+
+  if (prevBox) {
+    if (prefs.vibe === "muslim" && prefs.city && prefs.country) {
+      prevBox.style.display = "block";
+      prevBox.textContent = `Loading today's 5 Salah times for ${prefs.city}, ${prefs.country}...`;
+      const t = await fetchTodaySalahTimes(prefs.city, prefs.country);
+      prevBox.textContent = t
+        ? `🕌 Today's 5 Salah Times (${prefs.city}):\nFajr ${t.Fajr} • Dhuhr ${t.Dhuhr} • Asr ${t.Asr} • Maghrib ${t.Maghrib} • Isha ${t.Isha}`
+        : `Enter your City & Country above and click Save to load today's 5 Salah times.`;
+    } else {
+      prevBox.style.display = "none";
+    }
+  }
+}
+
+function maybePromptStudyVibe(classNum) {
+  const prefs = loadVibePrefs();
+  if (prefs.prompted) return;
+  if (classNum !== 4 && classNum !== 5) return;
+  setTimeout(() => {
+    const p2 = loadVibePrefs();
+    if (p2.prompted) return;
+    const sel = document.getElementById("vibe-select");
+    const cIn = document.getElementById("vibe-salah-city");
+    const coIn = document.getElementById("vibe-salah-country");
+    const sBox = document.getElementById("vibe-salah-fields");
+    if (sel) sel.value = p2.vibe && p2.vibe !== "none" ? p2.vibe : "mindful";
+    if (cIn) cIn.value = p2.city || "";
+    if (coIn) coIn.value = p2.country || "";
+    if (sBox) sBox.style.display = (sel && sel.value === "muslim") ? "block" : "none";
+    const modal = document.getElementById("vibe-checkin-modal");
+    if (modal) modal.classList.add("show");
+  }, 1100);
+}
+
+onEl("vibe-select", "change", (e) => {
+  const sBox = document.getElementById("vibe-salah-fields");
+  if (sBox) sBox.style.display = e.target.value === "muslim" ? "block" : "none";
+});
+
+onEl("prof-vibe-select", "change", async (e) => {
+  const prefs = loadVibePrefs();
+  prefs.vibe = e.target.value;
+  saveVibePrefs(prefs);
+  await renderProfileNotifUI();
+});
+
+onEl("enable-notifs-btn", "click", async () => {
+  const prefs = loadVibePrefs();
+  if (prefs.notifsEnabled && "Notification" in window && Notification.permission === "granted") {
+    prefs.notifsEnabled = false;
+    saveVibePrefs(prefs);
+    await renderProfileNotifUI();
+    pushAIMessage("🔕 Phone notifications paused. You can re-enable them anytime in Account.", "event");
+    return;
+  }
+  const perm = await requestKratiusNotifPermission();
+  if (perm === "granted") {
+    prefs.notifsEnabled = true;
+    const cIn = document.getElementById("prof-salah-city");
+    const coIn = document.getElementById("prof-salah-country");
+    if (cIn && cIn.value.trim()) prefs.city = cIn.value.trim();
+    if (coIn && coIn.value.trim()) prefs.country = coIn.value.trim();
+    saveVibePrefs(prefs);
+    await renderProfileNotifUI();
+    sendKratiusNotification("🔔 Kratius Notifications Active!", "We'll send motivating nudges to keep your daily cyber streak alive!");
+    pushAIMessage("🔔 Phone notifications enabled! Kratius Mentor will keep your streak motivated.", "event");
+  } else {
+    pushAIMessage("⚠️ Browser blocked notification permission—allow notifications in browser settings to receive phone pop-ups.", "warn");
+  }
+});
+
+onEl("test-notif-btn", "click", async () => {
+  const perm = await requestKratiusNotifPermission();
+  if (perm !== "granted") {
+    pushAIMessage("Click 'Enable Phone Notifications' first and allow permission in your browser!", "warn");
+    return;
+  }
+  const prefs = loadVibePrefs();
+  const copy = getMotivationCopy(prefs.vibe);
+  await sendKratiusNotification(copy.title, copy.body, "kratius-test");
+  pushAIMessage("✨ Test notification sent!", "event");
+});
+
+onEl("save-vibe-btn", "click", async () => {
+  const prefs = loadVibePrefs();
+  const sel = document.getElementById("vibe-select");
+  const cIn = document.getElementById("vibe-salah-city");
+  const coIn = document.getElementById("vibe-salah-country");
+  const wantNotifs = document.getElementById("vibe-enable-notifs")?.checked;
+
+  prefs.vibe = sel ? sel.value : "mindful";
+  prefs.prompted = true;
+  if (cIn && cIn.value.trim()) prefs.city = cIn.value.trim();
+  if (coIn && coIn.value.trim()) prefs.country = coIn.value.trim();
+
+  if (wantNotifs) {
+    const perm = await requestKratiusNotifPermission();
+    prefs.notifsEnabled = perm === "granted";
+  }
+  saveVibePrefs(prefs);
+  document.getElementById("vibe-checkin-modal")?.classList.remove("show");
+
+  if (prefs.vibe === "muslim") {
+    const t = await fetchTodaySalahTimes(prefs.city, prefs.country);
+    pushAIMessage(
+      t
+        ? `🕌 Break Buddy set! Today's Salah times (${prefs.city}): Fajr ${t.Fajr} • Dhuhr ${t.Dhuhr} • Asr ${t.Asr} • Maghrib ${t.Maghrib} • Isha ${t.Isha}.`
+        : "🕌 Muslim Break Buddy saved! You can view or adjust your city anytime in ⚙ Account.",
+      "event"
+    );
+  } else if (prefs.vibe === "christian") {
+    pushAIMessage("⛪ Break Buddy set! We'll send uplifting daily encouragement to keep your cyber journey strong!", "event");
+  } else {
+    pushAIMessage("✨ Study Vibe saved! You can update notifications or break reminders anytime in ⚙ Account.", "event");
+  }
+  renderProfileNotifUI();
+});
+
+function dismissVibeModal() {
+  const prefs = loadVibePrefs();
+  prefs.prompted = true;
+  saveVibePrefs(prefs);
+  document.getElementById("vibe-checkin-modal")?.classList.remove("show");
+}
+onEl("close-vibe-btn", "click", dismissVibeModal);
+onEl("skip-vibe-btn", "click", dismissVibeModal);
+
+onEl("open-profile-btn", "click", () => { renderProfileNotifUI(); });
+onEl("sync-progress-btn", "click", () => { renderProfileNotifUI(); });
+onEl("save-profile-btn", "click", () => {
+  const prefs = loadVibePrefs();
+  const sel = document.getElementById("prof-vibe-select");
+  const cIn = document.getElementById("prof-salah-city");
+  const coIn = document.getElementById("prof-salah-country");
+  if (sel) prefs.vibe = sel.value;
+  if (cIn && cIn.value.trim()) prefs.city = cIn.value.trim();
+  if (coIn && coIn.value.trim()) prefs.country = coIn.value.trim();
+  saveVibePrefs(prefs);
+  checkSalahPrayerReminders();
+});
+
 attachAntiPasteToCommandInputs();
 boot();
+checkSalahPrayerReminders();

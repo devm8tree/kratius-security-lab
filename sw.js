@@ -1,4 +1,4 @@
-const CACHE_NAME = "kratius-lab-pwa-v16";
+const CACHE_NAME = "kratius-lab-pwa-v17";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -32,5 +32,18 @@ self.addEventListener("fetch", (e) => {
         return res;
       })
       .catch(() => caches.match(e.request))
+  );
+});
+
+// Tap any Kratius study or prayer notification -> bring the academy tab/PWA straight back to focus!
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsList) => {
+      for (const client of clientsList) {
+        if ("focus" in client) return client.focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow("./");
+    })
   );
 });

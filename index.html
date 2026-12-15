@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#050814" />
-  <meta name="description" content="Kratius Security Lab — Free Interactive 300-Class Cybersecurity Academy from Beginner to Master Class with AI Mentor, Kali/Burp Simulators, CTF Arena & Certificates." />
+  <meta name="description" content="Kratius Security Lab — Free Interactive 500-Class Cybersecurity Academy from Beginner to Principal Architect with AI Mentor, Kali/Burp Simulators, Video Guides, CTF Arena & Certificates." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Kratius Security Lab — Interactive 300-Class Cybersecurity Academy</title>
+  <title>Kratius Security Lab — Interactive 500-Class Cybersecurity Academy</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -56,7 +56,7 @@
           <strong id="laptop-host">Browser Sandbox Ready</strong>
         </div>
         <div id="laptop-specs" class="laptop-sub">Works on Phone, Tablet &amp; Desktop</div>
-        <div id="laptop-signal" class="laptop-signal">All 300 labs playable right in browser!</div>
+        <div id="laptop-signal" class="laptop-signal">All 500 labs playable right in browser!</div>
       </div>
 
       <div class="tier-tabs">
@@ -68,7 +68,7 @@
 
       <div class="rail-controls">
         <select id="track-select" class="cyber-select" aria-label="Filter by Track">
-          <option value="all">All 15 Tracks (300 Classes)</option>
+          <option value="all">All 25 Tracks (500 Classes)</option>
           <option value="1">T1: HTTP &amp; Burp (1–20)</option>
           <option value="2">T2: Linux &amp; Kali CLI (21–40)</option>
           <option value="3">T3: Juice Shop Routes (41–60)</option>
@@ -84,8 +84,18 @@
           <option value="13">👑 M13: Code &amp; Supply Chain (241–260)</option>
           <option value="14">👑 M14: SIEM &amp; Forensics (261–280)</option>
           <option value="15">👑 M15: Grandmaster Capstone (281–300)</option>
+          <option value="16">👑 M16: Cloud IAM &amp; AWS/Azure (301–320)</option>
+          <option value="17">👑 M17: Kubernetes &amp; Mesh (321–340)</option>
+          <option value="18">👑 M18: GraphQL &amp; API Limits (341–360)</option>
+          <option value="19">👑 M19: Mobile AppSec (361–380)</option>
+          <option value="20">👑 M20: Threat Hunting &amp; SIEM (381–400)</option>
+          <option value="21">👑 M21: Incident Response (401–420)</option>
+          <option value="22">👑 M22: Crypto, TLS 1.3 &amp; PKI (421–440)</option>
+          <option value="23">👑 M23: AI &amp; LLM Security (441–460)</option>
+          <option value="24">👑 M24: Malware Triage Basics (461–480)</option>
+          <option value="25">👑 M25: Principal Architect (481–500)</option>
         </select>
-        <input id="search-input" class="cyber-search" type="text" placeholder="Search 300 classes..." />
+        <input id="search-input" class="cyber-search" type="text" placeholder="Search 500 classes..." />
       </div>
 
       <nav id="mission-nav" class="mission-nav"></nav>
@@ -249,7 +259,7 @@
         <div id="tab-roadmap" class="stage-pane">
           <div class="sim-grid">
             <div class="sim-box">
-              <h4>🗺 15-Track Career Roadmap (Click Any Unlocked Track)</h4>
+              <h4>🗺 25-Track Career Roadmap (500 Classes — Click Any Unlocked Track)</h4>
               <div id="roadmap-tracks-grid" class="roadmap-grid"></div>
             </div>
             <div class="sim-box">
@@ -612,7 +622,7 @@
 
       <label style="font-size:0.75rem; color:var(--cyan); display:block; margin-bottom:0.25rem;">Choose Your Learning Goal / Career Path:</label>
       <select id="prof-path-select" class="sim-select">
-        <option value="Full-Stack Cyber">🚀 Full-Stack Cyber Mastery (All 300 Classes)</option>
+        <option value="Full-Stack Cyber">🚀 Full-Stack Cyber Mastery (All 500 Classes)</option>
         <option value="SOC & Blue Team">🛡 SOC &amp; Blue Team Defender (Logs, Linux, SIEM, Headers)</option>
         <option value="AppSec & Bug Bounty">🌐 Web AppSec &amp; Bug Hunter (HTTP, Burp, IDOR, SQL, JWTs)</option>
         <option value="Cloud & Zero-Trust">☁️ Cloud &amp; Zero-Trust Architect (Containers, OAuth2, Code Audit)</option>
@@ -621,6 +631,27 @@
       <button type="button" id="save-profile-btn" class="neon-btn emerald" style="width:100%; margin-bottom:0.55rem;">✓ Save My Learner Profile</button>
       <button type="button" id="logout-account-btn" class="ghost-btn" style="width:100%; margin-bottom:0.85rem; color:#f43f5e; border-color:rgba(244,63,94,0.4); display:none;">🚪 Log Out of Account</button>
 
+      <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem; margin-bottom:0.75rem;">
+        <strong style="font-size:0.78rem; color:var(--cyan); display:block; margin-bottom:0.35rem;">🔔 Daily Motivation &amp; Break Buddy Notifications</strong>
+        <label style="font-size:0.73rem; color:var(--muted); display:block; margin-bottom:0.25rem;">Study Break &amp; Daily Motivation Vibe:</label>
+        <select id="prof-vibe-select" class="sim-select" style="margin-bottom:0.45rem;">
+          <option value="none">⚡ Study Motivation Only</option>
+          <option value="muslim">🕌 Muslim — 5 Daily Salah Prayer Reminders</option>
+          <option value="christian">⛪ Christian — Daily Faith &amp; Encouragement Breaks</option>
+          <option value="mindful">🧘 Mindful Focus — Daily Cyber Motivation &amp; Stretch Breaks</option>
+        </select>
+        <div id="prof-salah-loc-row" style="display:none; gap:0.4rem; margin-bottom:0.45rem;">
+          <input id="prof-salah-city" class="sim-input" type="text" placeholder="City (e.g. Lagos, London, Riyadh)" style="margin-bottom:0; flex:1;" />
+          <input id="prof-salah-country" class="sim-input" type="text" placeholder="Country (e.g. Nigeria, UK)" style="margin-bottom:0; flex:1;" />
+        </div>
+        <div id="prof-salah-times-preview" class="code-view" style="display:none; font-size:0.72rem; margin-bottom:0.45rem;"></div>
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+          <button type="button" id="enable-notifs-btn" class="neon-btn" style="flex:1;">🔔 Enable Phone Notifications</button>
+          <button type="button" id="test-notif-btn" class="ghost-btn">✨ Send Test</button>
+        </div>
+        <small id="notif-status-text" style="display:block; margin-top:0.3rem; font-size:0.71rem; color:var(--muted);"></small>
+      </div>
+
       <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem;">
         <strong style="font-size:0.78rem; color:#fde68a; display:block; margin-bottom:0.35rem;">🔄 Move Progress Between Phone &amp; Laptop</strong>
         <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.45rem;">
@@ -628,6 +659,47 @@
           <button type="button" id="import-sync-btn" class="neon-btn">📥 Load Save Code</button>
         </div>
         <input id="sync-code-input" class="sim-input" type="text" placeholder="Paste your Kratius Save Code here to restore on another device..." style="margin-bottom:0;" />
+      </div>
+    </div>
+  </div>
+
+  <!-- FUN CLASS #4-#5 STUDY RHYTHM & BREAK BUDDY CHECK-IN MODAL -->
+  <div id="vibe-checkin-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card" style="text-align:left; max-width:480px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+        <span class="cyber-chip">✨ Quick Fun Check-In</span>
+        <button type="button" id="close-vibe-btn" class="ghost-btn">Skip</button>
+      </div>
+      <h3 style="color:var(--cyan); margin-bottom:0.35rem;">You're On a Roll! 🚀 Personalize Your Study Breaks</h3>
+      <p style="font-size:0.82rem; color:var(--muted); line-height:1.45; margin-bottom:0.75rem;">
+        Kratius Mentor can send friendly pop-up motivation when you switch to other apps on your phone—and even remind you when it's time for daily breaks or prayers! Pick your vibe below (you can change it anytime):
+      </p>
+
+      <label for="vibe-select" style="font-size:0.75rem; color:var(--cyan); display:block; margin-bottom:0.25rem;">Choose Your Break &amp; Motivation Style:</label>
+      <select id="vibe-select" class="sim-select">
+        <option value="mindful">🧘 Mindful Focus — Daily Cyber Motivation &amp; Stretch Breaks</option>
+        <option value="muslim">🕌 Muslim — Remind Me for the 5 Daily Prayers (Salah)</option>
+        <option value="christian">⛪ Christian — Daily Encouragement &amp; Devotional Breaks</option>
+        <option value="none">⚡ Study Motivation Only</option>
+      </select>
+
+      <div id="vibe-salah-fields" style="display:none; margin-bottom:0.65rem; padding:0.65rem; border-radius:10px; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.35);">
+        <strong style="font-size:0.75rem; color:#34d399; display:block; margin-bottom:0.35rem;">🕌 5 Daily Salah Times (Auto-matched to your location)</strong>
+        <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+          <input id="vibe-salah-city" class="sim-input" type="text" placeholder="Your City (e.g. Lagos, Cairo, London)" style="margin-bottom:0; flex:1; min-width:130px;" />
+          <input id="vibe-salah-country" class="sim-input" type="text" placeholder="Your Country" style="margin-bottom:0; flex:1; min-width:120px;" />
+        </div>
+        <small style="display:block; margin-top:0.3rem; font-size:0.7rem; color:#a7f3d0;">We'll gently notify you at Fajr, Dhuhr, Asr, Maghrib &amp; Isha so you never miss Salah while training!</small>
+      </div>
+
+      <label style="display:flex; align-items:center; gap:0.5rem; font-size:0.78rem; margin-bottom:0.85rem; cursor:pointer;">
+        <input type="checkbox" id="vibe-enable-notifs" checked />
+        <span>🔔 Allow friendly phone notifications to keep my daily streak alive</span>
+      </label>
+
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" id="save-vibe-btn" class="neon-btn emerald" style="flex:1;">✨ Save My Vibe</button>
+        <button type="button" id="skip-vibe-btn" class="ghost-btn">Maybe Later</button>
       </div>
     </div>
   </div>
@@ -725,7 +797,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="curriculum.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

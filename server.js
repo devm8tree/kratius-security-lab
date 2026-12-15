@@ -341,7 +341,7 @@ const server = http.createServer(async (req, res) => {
     if (clientCheckpoint && !authUser) {
       tryRestoreSignedCheckpoint(String(clientCheckpoint));
     }
-    const effectiveMax = authUser ? (db.unlockAll ? 300 : db.unlockedMax) : 1;
+    const effectiveMax = authUser ? (db.unlockAll ? 500 : db.unlockedMax) : 1;
     return sendJson(res, 200, {
       isGuest: !authUser,
       authRequiredAfterClass1: !authUser && Boolean(db.solved && db.solved["1"]),
@@ -485,7 +485,7 @@ const server = http.createServer(async (req, res) => {
   // 4. Real External WSL Kali / Burp Endpoint (/api/challenge/:num) still active for external laptop testing!
   if (pathname.startsWith("/api/challenge/")) {
     const num = Number(pathname.split("/").pop() || "0");
-    if (!num || num < 1 || num > 300 || (!db.unlockAll && num > db.unlockedMax)) {
+    if (!num || num < 1 || num > 500 || (!db.unlockAll && num > db.unlockedMax)) {
       return sendJson(res, 403, { error: "Class locked or invalid." });
     }
     const ua = req.headers["user-agent"] || "External-Tool";
@@ -556,10 +556,10 @@ const server = http.createServer(async (req, res) => {
         db.solved[String(num)] = true;
         db.steps[String(num)] = 3;
         db.xp += 60;
-        if (num >= db.unlockedMax && db.unlockedMax < 300) db.unlockedMax = num + 1;
+        if (num >= db.unlockedMax && db.unlockedMax < 500) db.unlockedMax = num + 1;
       }
       saveServerState();
-      return sendJson(res, 200, { ok: true, xp: db.xp, unlockedMax: db.unlockAll ? 300 : db.unlockedMax });
+      return sendJson(res, 200, { ok: true, xp: db.xp, unlockedMax: db.unlockAll ? 500 : db.unlockedMax });
     }
 
     const misses = (db.wrongAttempts[String(num)] || 0) + 1;
