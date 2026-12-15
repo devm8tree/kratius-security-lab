@@ -3268,7 +3268,7 @@ function drawLessonVideoFrame(t) {
   ctx.fillStyle = "rgba(148, 163, 184, 0.85)";
   ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
   ctx.textAlign = "right";
-  ctx.fillText(`CLASS #${m.code} • ${m.tier.toUpperCase()}`, W - 20, 28);
+  ctx.fillText(`CLASS #${m.code} • ${(m.level || "Beginner").toUpperCase()}`, W - 20, 28);
   ctx.textAlign = "left";
 
   // SCENE 1: THE BIG IDEA (Animated Client -> Packet -> Server Diagram)
@@ -3518,7 +3518,7 @@ function openLessonGuideModal() {
   const stepsList = document.getElementById("lg-steps-list");
   const kwBox = document.getElementById("lg-keywords");
 
-  if (badge) badge.textContent = `Class #${m.code} • ${m.tier} • 24s Simple Guide`;
+  if (badge) badge.textContent = `Class #${m.code} • ${m.level || "Beginner"} • 24s Simple Guide`;
   if (title) title.textContent = `${m.shortTitle} — Quick Notes & Video`;
   if (learn) learn.textContent = guide.learn;
   if (why) why.textContent = guide.why;
