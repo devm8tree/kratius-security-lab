@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="kratius-logo.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" href="kratius-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -419,19 +419,32 @@
               <div id="badges-grid" class="badges-grid"></div>
             </div>
             <div class="sim-box">
-              <h4>🎓 Official Personalized Academy Certificate</h4>
-              <div id="cert-preview" class="cert-card">
-                <div class="cert-seal">KRATIUS SECURITY ACADEMY</div>
+              <h4>🎓 Official Auto-Generated PNG Certificates (Every 10 Classes!)</h4>
+              <div id="cert-milestone-progress" class="cert-milestone-box">
+                <div style="display:flex; justify-content:space-between; font-size:0.74rem; margin-bottom:0.28rem;">
+                  <strong id="cert-next-label" style="color:var(--cyan);">Next PNG Certificate: 10-Class Milestone</strong>
+                  <span id="cert-next-count" style="color:#fde68a;">0 / 10 Classes</span>
+                </div>
+                <div class="skill-track"><div id="cert-next-fill" class="skill-fill" style="width:0%"></div></div>
+              </div>
+
+              <div id="cert-preview" class="cert-card" style="margin-top:0.65rem;">
+                <img src="kratius-logo.jpg" alt="Kratius Logo" class="kratius-brand-logo" style="margin:0 auto 0.45rem; width:54px; height:54px;" />
+                <div class="cert-seal">KRATIUS SECURITY LAB</div>
                 <div class="cert-awarded">PROUDLY PRESENTED TO</div>
                 <div id="cert-student-name" class="cert-name">Cyber Trainee</div>
                 <h3 id="cert-rank-title">★ Cyber Apprentice</h3>
-                <p id="cert-stats-line">0 / 300 Classes Verified • 0 XP Earned</p>
-                <p id="cert-tracks-line" class="cert-sub">Complete Track 1 (20 Classes) to earn your first Track Seal!</p>
+                <p id="cert-stats-line">0 / 500 Classes Verified • 0 XP Earned</p>
+                <p id="cert-tracks-line" class="cert-sub">Complete every 10 classes (10, 20, 30...) to auto-unlock downloadable PNG Certificates!</p>
               </div>
-              <div style="display:flex; gap:0.5rem; margin-top:0.65rem; flex-wrap:wrap;">
-                <button id="print-cert-btn" type="button" class="neon-btn emerald">🖨 Print / Save Certificate PDF</button>
-                <button id="edit-cert-name-btn" type="button" class="neon-btn secondary">✏️ Set Your Name</button>
+              <div style="display:flex; gap:0.45rem; margin-top:0.65rem; flex-wrap:wrap;">
+                <button id="download-latest-cert-btn" type="button" class="neon-btn emerald">📥 Save Certificate PNG</button>
+                <button id="share-cert-img-btn" type="button" class="neon-btn">📤 Share Image</button>
+                <button id="edit-cert-name-btn" type="button" class="neon-btn secondary">✏️ Set Name</button>
               </div>
+
+              <h4 style="margin-top:0.9rem;">🗂 My Saved Certificates Gallery (Stored in Profile)</h4>
+              <div id="cert-gallery-grid" class="cert-gallery-grid"></div>
             </div>
           </div>
         </div>
@@ -646,6 +659,11 @@
       <button type="button" id="logout-account-btn" class="ghost-btn" style="width:100%; margin-bottom:0.85rem; color:#f43f5e; border-color:rgba(244,63,94,0.4); display:none;">🚪 Log Out of Account</button>
 
       <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem; margin-bottom:0.75rem;">
+        <strong style="font-size:0.78rem; color:#fde68a; display:block; margin-bottom:0.35rem;">🎓 My Earned Certificates (Every 10 Classes)</strong>
+        <div id="profile-certs-list" class="cert-gallery-grid"></div>
+      </div>
+
+      <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem; margin-bottom:0.75rem;">
         <strong style="font-size:0.78rem; color:var(--cyan); display:block; margin-bottom:0.35rem;">🔔 Daily Motivation &amp; Break Buddy Notifications</strong>
         <label style="font-size:0.73rem; color:var(--muted); display:block; margin-bottom:0.25rem;">Study Break &amp; Daily Motivation Vibe:</label>
         <select id="prof-vibe-select" class="sim-select" style="margin-bottom:0.45rem;">
@@ -730,27 +748,30 @@
               <option value="valentines">❤️ Valentine's Day</option>
               <option value="normal">🌌 Normal Kratius Theme</option>
             </select>
+            <button type="button" id="admin-lifecycle-btn" class="mini-chip" style="border-color:var(--amber); color:#fde68a;" title="Send daily reminders, Day-4 warnings &amp; delete 5+ day unconfirmed accounts">🧹 Run 5-Day Email Check</button>
             <button type="button" id="admin-refresh-btn" class="mini-chip" style="border-color:var(--emerald); color:#34d399;">🔄 Refresh Live Stats</button>
           </div>
         </div>
+        <div id="admin-lifecycle-status" class="puzzle-feedback" style="display:none; margin-bottom:0.65rem;"></div>
 
         <div class="admin-kpi-grid" id="admin-kpi-grid"></div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.4rem; flex-wrap:wrap;">
-          <h4 style="font-size:0.75rem; color:var(--cyan); text-transform:uppercase;">👥 Registered Learners &amp; Progress</h4>
-          <input id="admin-user-search" class="cyber-search" type="text" placeholder="Filter learners..." style="max-width:220px;" />
+          <h4 style="font-size:0.75rem; color:var(--cyan); text-transform:uppercase;">👥 All Registered Users &amp; Full Information</h4>
+          <input id="admin-user-search" class="cyber-search" type="text" placeholder="Filter by name, email or path..." style="max-width:240px;" />
         </div>
         <div class="admin-table-wrap">
           <table class="admin-table">
             <thead>
               <tr>
                 <th>Learner</th>
+                <th>Email</th>
+                <th>Email Status</th>
                 <th>Path</th>
                 <th>XP</th>
                 <th>Solved</th>
-                <th>Current</th>
-                <th>Streak</th>
-                <th>Last Active</th>
+                <th>Certs</th>
+                <th>Joined</th>
               </tr>
             </thead>
             <tbody id="admin-learners-tbody"></tbody>
@@ -891,13 +912,14 @@
       <div id="dancing-stage" class="dancing-stage"></div>
       <h2 id="celeb-headline">LEVEL CLEARED!</h2>
       <p id="celeb-praise"></p>
-      <div class="celeb-actions">
+      <div class="celeb-actions" style="display:flex; flex-direction:column; gap:0.5rem; align-items:center;">
+        <button id="celeb-download-cert-btn" class="neon-btn" style="display:none; width:100%;">🎓 NEW CERTIFICATE UNLOCKED! Save PNG to Phone 📥</button>
         <button id="next-class-btn" class="neon-btn emerald big-btn">🚀 Continue to Next Unlocked Class →</button>
       </div>
     </div>
   </div>
 
-  <script src="curriculum.js?v=22"></script>
-  <script src="app.js?v=22"></script>
+  <script src="curriculum.js?v=23"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

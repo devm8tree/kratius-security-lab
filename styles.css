@@ -1898,3 +1898,44 @@ body.season-independence .season-banner {
   flex-wrap: wrap;
   margin-bottom: 0.75rem;
 }
+
+/* CERTIFICATE GALLERY & MILESTONE CARDS */
+.cert-milestone-box {
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  border-radius: 10px;
+  padding: 0.55rem 0.72rem;
+}
+.cert-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.4rem;
+}
+.cert-saved-card {
+  background: linear-gradient(145deg, rgba(16, 11, 38, 0.96), rgba(38, 22, 78, 0.92));
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  border-radius: 11px;
+  padding: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.cert-saved-card strong {
+  font-size: 0.78rem;
+  color: #fde68a;
+}
+.cert-saved-card small {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.cert-saved-actions {
+  display: flex;
+  gap: 0.32rem;
+  margin-top: 0.2rem;
+}
+.cert-saved-actions button {
+  flex: 1;
+  font-size: 0.68rem;
+  padding: 0.28rem 0.35rem;
+}

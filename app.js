@@ -311,6 +311,7 @@ async function syncProgressToSupabase(dbObj) {
         active_num: dbObj.activeNum || 1,
         solved_count: Object.keys(dbObj.solved || {}).filter((k) => dbObj.solved[k]).length,
         streak_days: Number((JSON.parse(localStorage.getItem(STREAK_KEY) || "{}").count) || 1),
+        certificates: typeof loadEarnedCertificates === "function" ? loadEarnedCertificates() : [],
         solved: dbObj.solved || {},
         steps: dbObj.steps || {},
         updated_at: new Date().toISOString()
@@ -1797,7 +1798,7 @@ async function runHumanGuidedAssist(isClassOneFullDemo = false) {
 document.getElementById("auto-demo-btn").addEventListener("click", () => runHumanGuidedAssist(true));
 
 /* CELEBRATION MODAL */
-function triggerCelebration(mission) {
+function triggerCelebration(mission, newlyEarnedCert = null) {
   const pack = CELEBRATIONS[(mission.num - 1) % CELEBRATIONS.length];
   const stage = document.getElementById("dancing-stage");
   stage.innerHTML = "";
@@ -1824,6 +1825,17 @@ function triggerCelebration(mission) {
     : mission.num < 500
     ? `🚀 Start Class #${nextCode} (${nextM.toolKind === "burp" ? "🦊 Burp Repeater" : "💻 Kali CLI"}) →`
     : `👑 Completed All 500 Classes!`;
+
+  const celebCertBtn = document.getElementById("celeb-download-cert-btn");
+  if (celebCertBtn) {
+    if (newlyEarnedCert) {
+      celebCertBtn.style.display = "block";
+      celebCertBtn.textContent = `🎓 ${newlyEarnedCert.milestone}-Class Certificate Unlocked! Save PNG to Phone 📥`;
+      celebCertBtn.onclick = () => downloadCertificatePng(newlyEarnedCert);
+    } else {
+      celebCertBtn.style.display = "none";
+    }
+  }
 
   const modal = document.getElementById("celebration-modal");
   modal.classList.add("show");
@@ -2006,8 +2018,9 @@ document.getElementById("flag-form").addEventListener("submit", async (e) => {
     renderHUDHeader();
     renderMissionNav();
     pushAIMessage(`🎉 +60 XP — CLASS #${m.code} SOLVED!`, "event");
+    const newCert = checkAndAwardMilestoneCertificate();
     reportAdminEvent("class_solved", { classCode: m.code, classTitle: m.shortTitle });
-    triggerCelebration(m);
+    triggerCelebration(m, newCert);
   } else {
     pushAIMessage(result.reason || "Check your method and try again!", "warn");
     if ((result.wrongAttempts || 0) >= 2 && getSolvedCount() >= 3 && serverState.xp > 0) {
@@ -4555,31 +4568,42 @@ function renderAdminLearnersTable(filter = "") {
   const tbody = document.getElementById("admin-learners-tbody");
   if (!tbody) return;
   const q = filter.toLowerCase().trim();
-  const rows = cachedAdminLearners.filter((l) => !q || String(l.username || "").toLowerCase().includes(q) || String(l.career_path || "").toLowerCase().includes(q));
+  const rows = cachedAdminLearners.filter(
+    (l) =>
+      !q ||
+      String(l.username || "").toLowerCase().includes(q) ||
+      String(l.email || "").toLowerCase().includes(q) ||
+      String(l.career_path || "").toLowerCase().includes(q)
+  );
   tbody.innerHTML = "";
   if (!rows.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 7;
-    td.textContent = "No registered cloud learners yet—create an account with email to appear here!";
+    td.colSpan = 8;
+    td.textContent = "No registered cloud users match that filter.";
     tr.appendChild(td);
     tbody.appendChild(tr);
     return;
   }
   rows.forEach((l) => {
     const tr = document.createElement("tr");
+    const statusText = l.email_confirmed
+      ? "✅ Confirmed"
+      : `⏳ Pending (Day ${Math.min(5, l.days_pending || 1)}/5)`;
     const cells = [
       `${l.avatar || "🛡"} ${l.username || "Learner"}`,
+      l.email || "—",
+      statusText,
       l.career_path || "Full-Stack Cyber",
       `${l.xp || 0} XP`,
       `${l.solved_count || 0} / 500`,
-      `#${String(l.active_num || 1).padStart(3, "0")}`,
-      `🔥 ${l.streak_days || 1}d`,
-      l.updated_at ? new Date(l.updated_at).toLocaleString() : "—"
+      `🎓 ${l.certs_count || 0}`,
+      l.created_at ? new Date(l.created_at).toLocaleDateString() : "—"
     ];
-    cells.forEach((val) => {
+    cells.forEach((val, idx) => {
       const td = document.createElement("td");
       td.textContent = val;
+      if (idx === 2) td.style.color = l.email_confirmed ? "#34d399" : "#fbbf24";
       tr.appendChild(td);
     });
     tbody.appendChild(tr);
@@ -4620,6 +4644,7 @@ async function fetchAdminStats(passcode) {
     if (kpiGrid) {
       const kpis = [
         ["Registered Users", s.totalUsers || 0],
+        ["Unconfirmed", s.unconfirmedCount || 0],
         ["Active (24h)", s.active24h || 0],
         ["Classes Solved", s.totalClassesSolved || 0],
         ["Total XP Earned", s.totalXp || 0],
@@ -4707,8 +4732,346 @@ if (new URLSearchParams(window.location.search).get("admin") === "1") {
   setTimeout(openAdminPanel, 500);
 }
 
+// 20. Auto-Generated High-Res PNG Certificates (Every 10 Classes: 10, 20, 30... 500) With Official Kratius Logo
+function getCertStorageKey() {
+  const sess = getActiveSession();
+  return sess && sess.loginId ? `kratius_certs_v23_${sess.loginId}` : "kratius_certs_v23_guest";
+}
+
+function loadEarnedCertificates() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(getCertStorageKey()) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveEarnedCertificates(arr) {
+  localStorage.setItem(getCertStorageKey(), JSON.stringify(arr));
+}
+
+function getMilestoneBadgeTitle(milestone) {
+  if (milestone >= 500) return "Principal Security Architect Legend";
+  if (milestone >= 300) return "Grandmaster Security Specialist";
+  if (milestone >= 200) return "Master Cyber Defense Architect";
+  if (milestone >= 100) return "Certified Intermediate Cyber Analyst";
+  if (milestone >= 50) return "Rising Cyber Defense Specialist";
+  if (milestone >= 20) return "Track 1 Certified Cyber Analyst";
+  return "Foundations Milestone Achiever";
+}
+
+function checkAndAwardMilestoneCertificate() {
+  const solvedTotal = getSolvedCount();
+  const maxMilestone = Math.floor(solvedTotal / 10) * 10;
+  if (maxMilestone < 10) {
+    renderCertificatesGallery();
+    return null;
+  }
+  const existing = loadEarnedCertificates();
+  let newest = null;
+  const prof = loadProfile();
+
+  for (let m = 10; m <= maxMilestone; m += 10) {
+    if (!existing.some((c) => c.milestone === m)) {
+      const certId = `KSL-CERT-${String(m).padStart(3, "0")}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const certObj = {
+        milestone: m,
+        title: `${m}-Class Cybersecurity Milestone`,
+        rank: getMilestoneBadgeTitle(m),
+        studentName: prof.name || "Kratius Learner",
+        careerPath: prof.path || "Full-Stack Cyber",
+        xp: serverState.xp || 0,
+        certId,
+        issuedAt: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+      };
+      existing.push(certObj);
+      newest = certObj;
+    }
+  }
+  existing.sort((a, b) => b.milestone - a.milestone);
+  saveEarnedCertificates(existing);
+  renderCertificatesGallery();
+  if (newest) {
+    pushAIMessage(`🎓 NEW PNG CERTIFICATE UNLOCKED (${newest.title})! Stored in your Profile & Skills tab—tap Save PNG to download it to your phone!`, "event");
+    if (isStaticHosted) saveStaticDb(loadStaticDb());
+  }
+  return newest;
+}
+
+function renderCertificateCanvas(certObj) {
+  return new Promise((resolve) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 850;
+    const ctx = canvas.getContext("2d");
+
+    // 1. Luxury Cosmic Violet-Indigo Background matching Kratius Logo
+    const bg = ctx.createLinearGradient(0, 0, 1200, 850);
+    bg.addColorStop(0, "#08051a");
+    bg.addColorStop(0.5, "#160d38");
+    bg.addColorStop(1, "#0b1437");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1200, 850);
+
+    // Subtle cosmic radial aura
+    const glow1 = ctx.createRadialGradient(240, 180, 20, 240, 180, 420);
+    glow1.addColorStop(0, "rgba(168, 85, 247, 0.28)");
+    glow1.addColorStop(1, "rgba(168, 85, 247, 0)");
+    ctx.fillStyle = glow1;
+    ctx.fillRect(0, 0, 1200, 850);
+
+    const glow2 = ctx.createRadialGradient(960, 680, 20, 960, 680, 420);
+    glow2.addColorStop(0, "rgba(56, 189, 248, 0.24)");
+    glow2.addColorStop(1, "rgba(56, 189, 248, 0)");
+    ctx.fillStyle = glow2;
+    ctx.fillRect(0, 0, 1200, 850);
+
+    // 2. Ornate Double Gold & Electric Violet Border Frame
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(28, 28, 1144, 794);
+    ctx.strokeStyle = "rgba(168, 85, 247, 0.75)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(42, 42, 1116, 766);
+
+    // Corner gold accents
+    [[42, 42], [1158, 42], [42, 808], [1158, 808]].forEach(([cx, cy]) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fill();
+    });
+
+    const finishDrawing = (logoImg) => {
+      ctx.textAlign = "center";
+
+      // 3. Official Kratius Logo embossed at Top Center
+      if (logoImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(600, 128, 56, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.drawImage(logoImg, 544, 72, 112, 112);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(600, 128, 58, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "bold 22px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("KRATIUS SECURITY LAB  •  OPEN CYBER ACADEMY", 600, 224);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 52px Georgia, serif";
+      ctx.fillText("CERTIFICATE OF ACHIEVEMENT", 600, 294);
+
+      ctx.fillStyle = "#a5b4fc";
+      ctx.font = "600 20px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("THIS OFFICIAL CERTIFICATE IS PROUDLY PRESENTED TO", 600, 352);
+
+      // Learner Full Name
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 56px Georgia, serif";
+      ctx.fillText(certObj.studentName || "Kratius Learner", 600, 430);
+
+      // Gold underline under name
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(310, 452);
+      ctx.lineTo(890, 452);
+      ctx.stroke();
+
+      // Milestone Achievement Pill
+      ctx.fillStyle = "#e879f9";
+      ctx.font = "bold 28px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`${certObj.milestone} HANDS-ON CYBERSECURITY CLASSES VERIFIED`, 600, 508);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "21px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`Rank: ${certObj.rank}  •  Track: ${certObj.careerPath}`, 600, 554);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "18px Consolas, monospace";
+      ctx.fillText(`Verified XP: ${certObj.xp} XP   |   Certificate ID: ${certObj.certId}`, 600, 594);
+
+      // Bottom Signature & Date Row
+      ctx.textAlign = "left";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(130, 710); ctx.lineTo(410, 710); ctx.stroke();
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "italic bold 26px Georgia, serif";
+      ctx.fillText("DEVM8", 130, 695);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("Founder & Lead Architect — Kratius Lab", 130, 738);
+
+      ctx.textAlign = "right";
+      ctx.beginPath(); ctx.moveTo(790, 710); ctx.lineTo(1070, 710); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 22px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(certObj.issuedAt, 1070, 695);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "16px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("Date Issued & Verified", 1070, 738);
+
+      resolve(canvas);
+    };
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => finishDrawing(img);
+    img.onerror = () => finishDrawing(null);
+    img.src = "kratius-logo.jpg";
+  });
+}
+
+async function downloadCertificatePng(certObj) {
+  const canvas = await renderCertificateCanvas(certObj);
+  const url = canvas.toDataURL("image/png");
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Kratius-Certificate-${certObj.milestone}-Classes.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showInAppNotifToast("📥 Certificate PNG Saved!", `${certObj.title} image downloaded to your device!`);
+}
+
+async function shareCertificatePng(certObj) {
+  const canvas = await renderCertificateCanvas(certObj);
+  canvas.toBlob(async (blob) => {
+    if (blob && navigator.canShare && navigator.share) {
+      const file = new File([blob], `Kratius-Certificate-${certObj.milestone}-Classes.png`, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: `Kratius Security Lab — ${certObj.title}`,
+            text: `🎓 I just earned my ${certObj.milestone}-Class Cybersecurity Certificate on Kratius Security Lab!`,
+            files: [file]
+          });
+          return;
+        } catch (_) {}
+      }
+    }
+    await downloadCertificatePng(certObj);
+  }, "image/png");
+}
+
+function getCurrentCertObjectForPreview() {
+  const earned = loadEarnedCertificates();
+  if (earned.length) return earned[0];
+  const prof = loadProfile();
+  const solved = getSolvedCount();
+  return {
+    milestone: Math.max(10, Math.floor(solved / 10) * 10 || 10),
+    title: solved >= 10 ? `${Math.floor(solved / 10) * 10}-Class Cybersecurity Milestone` : "10-Class Foundation Preview",
+    rank: getMilestoneBadgeTitle(solved),
+    studentName: prof.name || "Kratius Learner",
+    careerPath: prof.path || "Full-Stack Cyber",
+    xp: serverState.xp || 0,
+    certId: "KSL-CERT-PREVIEW",
+    issuedAt: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+  };
+}
+
+function renderCertificatesGallery() {
+  const solvedTotal = getSolvedCount();
+  const nextMilestone = (Math.floor(solvedTotal / 10) + 1) * 10;
+  const intoStep = solvedTotal % 10;
+  const lbl = document.getElementById("cert-next-label");
+  const cnt = document.getElementById("cert-next-count");
+  const fill = document.getElementById("cert-next-fill");
+  if (lbl) lbl.textContent = `Next PNG Certificate: ${nextMilestone}-Class Milestone`;
+  if (cnt) cnt.textContent = `${intoStep} / 10 Classes`;
+  if (fill) fill.style.width = `${Math.round((intoStep / 10) * 100)}%`;
+
+  const certs = loadEarnedCertificates();
+  ["cert-gallery-grid", "profile-certs-list"].forEach((id) => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.innerHTML = "";
+    if (!certs.length) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "font-size:0.75rem; color:var(--muted); grid-column:1/-1;";
+      empty.textContent = `Complete Class #010 to auto-unlock your first official PNG Certificate with the Kratius logo! (${10 - Math.min(10, solvedTotal)} classes to go!)`;
+      box.appendChild(empty);
+      return;
+    }
+    certs.forEach((c) => {
+      const card = document.createElement("div");
+      card.className = "cert-saved-card";
+      const st = document.createElement("strong");
+      st.textContent = `🏆 ${c.milestone}-Class Certificate`;
+      const sm = document.createElement("small");
+      sm.textContent = `${c.rank} • ${c.issuedAt}`;
+      const row = document.createElement("div");
+      row.className = "cert-saved-actions";
+      const dlBtn = document.createElement("button");
+      dlBtn.type = "button";
+      dlBtn.className = "neon-btn emerald";
+      dlBtn.textContent = "📥 Save PNG";
+      dlBtn.addEventListener("click", () => downloadCertificatePng(c));
+      const shBtn = document.createElement("button");
+      shBtn.type = "button";
+      shBtn.className = "neon-btn secondary";
+      shBtn.textContent = "📤 Share";
+      shBtn.addEventListener("click", () => shareCertificatePng(c));
+      row.appendChild(dlBtn);
+      row.appendChild(shBtn);
+      card.appendChild(st);
+      card.appendChild(sm);
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+  });
+}
+
+onEl("download-latest-cert-btn", "click", () => downloadCertificatePng(getCurrentCertObjectForPreview()));
+onEl("share-cert-img-btn", "click", () => shareCertificatePng(getCurrentCertObjectForPreview()));
+onEl("open-profile-btn", "click", renderCertificatesGallery);
+onEl("sync-progress-btn", "click", renderCertificatesGallery);
+onEl("tab-btn-skills", "click", renderCertificatesGallery);
+
+// Admin 5-Day Email Reminder & Auto-Cleanup trigger
+onEl("admin-lifecycle-btn", "click", async () => {
+  const cfg = getSupabaseConfig();
+  const stEl = document.getElementById("admin-lifecycle-status");
+  if (!cfg || !adminPasscodeSession) return;
+  if (stEl) {
+    stEl.style.display = "block";
+    stEl.textContent = "Running 5-day unconfirmed email check (daily reminders, Day-4 warnings & Day-5 cleanup)...";
+  }
+  try {
+    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/functions/v1/kratius-account-lifecycle`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.anonKey,
+        "Content-Type": "application/json",
+        "x-admin-passcode": adminPasscodeSession
+      },
+      body: "{}"
+    });
+    const data = await res.json();
+    if (stEl) {
+      stEl.textContent = data.ok
+        ? `✅ Lifecycle Check Done — Daily Reminders Sent: ${data.remindedCount || 0} • Day-4 Deletion Warnings: ${data.day4WarnedCount || 0} • Deleted (5+ Days Unconfirmed): ${data.deletedCount || 0}`
+        : `⚠️ ${data.error || "Could not run lifecycle check."}`;
+    }
+    fetchAdminStats(adminPasscodeSession);
+  } catch (_) {
+    if (stEl) stEl.textContent = "⚠️ Could not reach lifecycle Edge Function.";
+  }
+});
+
 attachAntiPasteToCommandInputs();
 applySeasonalTheme();
 boot();
 checkSalahPrayerReminders();
 loadGlobalLeaderboard();
+renderCertificatesGallery();
