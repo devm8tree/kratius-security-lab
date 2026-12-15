@@ -4371,7 +4371,246 @@ onEl("test-notif-btn", "click", async () => {
   }
 });
 
+// 18. Auto-Switching Seasonal Themes (Christmas Dec 10–28 • New Year Dec 29–Jan 5 • Normal Jan 6–Dec 9)
+const SEASON_OVERRIDE_KEY = "kratius_season_override_v21";
+
+function detectCalendarSeason(now = new Date()) {
+  const m = now.getMonth() + 1; // 1..12
+  const d = now.getDate();      // 1..31
+  // Christmas & Season's Greetings through 3 days after Christmas (Dec 10 – Dec 28)
+  if (m === 12 && d >= 10 && d <= 28) return "christmas";
+  // Happy New Year transition (Dec 29 – Jan 5)
+  if ((m === 12 && d >= 29) || (m === 1 && d <= 5)) return "newyear";
+  return "normal";
+}
+
+function applySeasonalTheme(forcedMode = null) {
+  const savedOverride = forcedMode !== null ? forcedMode : (localStorage.getItem(SEASON_OVERRIDE_KEY) || "auto");
+  const mode = savedOverride === "auto" ? detectCalendarSeason() : savedOverride;
+
+  document.body.classList.remove("season-christmas", "season-newyear");
+  const banner = document.getElementById("season-banner");
+  const bText = document.getElementById("season-banner-text");
+  const fx = document.getElementById("season-fx-layer");
+
+  if (fx) fx.innerHTML = "";
+
+  if (mode === "christmas") {
+    document.body.classList.add("season-christmas");
+    if (bText) bText.textContent = "🎄 Season's Greetings & Merry Christmas from Kratius Security Lab! Keep building your cyber superpowers this holiday! ❄️✨";
+    if (banner && !sessionStorage.getItem("ksl_season_banner_closed")) banner.classList.add("show");
+    if (fx) {
+      const icons = ["❄️", "✨", "❄️", "🎄", "⭐"];
+      for (let i = 0; i < 16; i++) {
+        const s = document.createElement("span");
+        s.className = "season-flake";
+        s.textContent = icons[i % icons.length];
+        s.style.left = `${(i * 6.4 + 2) % 98}%`;
+        s.style.animationDuration = `${8 + (i % 6) * 2.1}s`;
+        s.style.animationDelay = `${(i % 7) * 1.1}s`;
+        s.style.fontSize = `${0.72 + (i % 3) * 0.22}rem`;
+        fx.appendChild(s);
+      }
+    }
+  } else if (mode === "newyear") {
+    document.body.classList.add("season-newyear");
+    const yr = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+    if (bText) bText.textContent = `🎆 Happy New Year ${yr} from Kratius Security Lab! Fresh year, new skills—let's conquer 500 cyber classes together! 🥂🚀`;
+    if (banner && !sessionStorage.getItem("ksl_season_banner_closed")) banner.classList.add("show");
+    if (fx) {
+      const icons = ["✨", "🎆", "⭐", "🎉", "💫"];
+      for (let i = 0; i < 16; i++) {
+        const s = document.createElement("span");
+        s.className = "season-flake";
+        s.textContent = icons[i % icons.length];
+        s.style.left = `${(i * 6.3 + 3) % 98}%`;
+        s.style.animationDuration = `${7 + (i % 5) * 1.9}s`;
+        s.style.animationDelay = `${(i % 6) * 0.9}s`;
+        s.style.fontSize = `${0.78 + (i % 3) * 0.2}rem`;
+        fx.appendChild(s);
+      }
+    }
+  } else {
+    if (banner) banner.classList.remove("show");
+  }
+}
+
+onEl("close-season-banner-btn", "click", () => {
+  sessionStorage.setItem("ksl_season_banner_closed", "1");
+  document.getElementById("season-banner")?.classList.remove("show");
+});
+
+// 19. Live Admin Analytics Dashboard (Server-Verified via Supabase Edge Function)
+let adminPasscodeSession = "";
+let cachedAdminLearners = [];
+
+function openAdminPanel() {
+  document.getElementById("profile-modal")?.classList.remove("show");
+  const modal = document.getElementById("admin-modal");
+  if (modal) modal.classList.add("show");
+  if (adminPasscodeSession) {
+    fetchAdminStats(adminPasscodeSession);
+  }
+}
+
+function renderAdminLearnersTable(filter = "") {
+  const tbody = document.getElementById("admin-learners-tbody");
+  if (!tbody) return;
+  const q = filter.toLowerCase().trim();
+  const rows = cachedAdminLearners.filter((l) => !q || String(l.username || "").toLowerCase().includes(q) || String(l.career_path || "").toLowerCase().includes(q));
+  tbody.innerHTML = "";
+  if (!rows.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 7;
+    td.textContent = "No registered cloud learners yet—create an account with email to appear here!";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  rows.forEach((l) => {
+    const tr = document.createElement("tr");
+    const cells = [
+      `${l.avatar || "🛡"} ${l.username || "Learner"}`,
+      l.career_path || "Full-Stack Cyber",
+      `${l.xp || 0} XP`,
+      `${l.solved_count || 0} / 500`,
+      `#${String(l.active_num || 1).padStart(3, "0")}`,
+      `🔥 ${l.streak_days || 1}d`,
+      l.updated_at ? new Date(l.updated_at).toLocaleString() : "—"
+    ];
+    cells.forEach((val) => {
+      const td = document.createElement("td");
+      td.textContent = val;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+async function fetchAdminStats(passcode) {
+  const cfg = getSupabaseConfig();
+  const errEl = document.getElementById("admin-auth-err");
+  if (errEl) errEl.style.display = "none";
+  if (!cfg || !cfg.url) return;
+
+  try {
+    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/functions/v1/kratius-admin-stats`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.anonKey,
+        "Content-Type": "application/json",
+        "x-admin-passcode": passcode
+      },
+      body: "{}"
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      if (errEl) {
+        errEl.textContent = data.error || "Invalid Admin Passcode.";
+        errEl.style.display = "block";
+      }
+      return;
+    }
+
+    adminPasscodeSession = passcode;
+    document.getElementById("admin-auth-gate").style.display = "none";
+    document.getElementById("admin-dash-body").style.display = "block";
+
+    const s = data.summary || {};
+    const kpiGrid = document.getElementById("admin-kpi-grid");
+    if (kpiGrid) {
+      const kpis = [
+        ["Registered Users", s.totalUsers || 0],
+        ["Active (24h)", s.active24h || 0],
+        ["Classes Solved", s.totalClassesSolved || 0],
+        ["Total XP Earned", s.totalXp || 0],
+        ["Push Subscribers", s.pushSubscribers || 0]
+      ];
+      kpiGrid.innerHTML = "";
+      kpis.forEach(([label, val]) => {
+        const card = document.createElement("div");
+        card.className = "admin-kpi-card";
+        const sp = document.createElement("span");
+        sp.textContent = label;
+        const st = document.createElement("strong");
+        st.textContent = String(val);
+        card.appendChild(sp);
+        card.appendChild(st);
+        kpiGrid.appendChild(card);
+      });
+    }
+
+    cachedAdminLearners = data.learners || [];
+    renderAdminLearnersTable(document.getElementById("admin-user-search")?.value || "");
+
+    const logsEl = document.getElementById("admin-logs-list");
+    if (logsEl) {
+      logsEl.innerHTML = "";
+      const logs = data.logs || [];
+      if (!logs.length) {
+        const empty = document.createElement("div");
+        empty.className = "admin-log-item";
+        empty.textContent = "No activity events logged yet—signups, logins & class solves will appear here live!";
+        logsEl.appendChild(empty);
+      } else {
+        const evIcons = { signup: "🆕 Signup", login: "🔐 Login", class_solved: "🎉 Solved", ctf_exam: "⚔️ CTF" };
+        logs.forEach((ev) => {
+          const item = document.createElement("div");
+          item.className = "admin-log-item";
+          const left = document.createElement("span");
+          const extra = ev.class_code ? ` • Class #${ev.class_code}` : (ev.class_title ? ` • ${ev.class_title}` : "");
+          left.textContent = `${evIcons[ev.event] || ev.event} — ${ev.display_name} (${ev.login_id})${extra} • ${ev.xp} XP`;
+          const right = document.createElement("span");
+          right.style.color = "var(--muted)";
+          right.textContent = `${ev.device || "Web"} • ${ev.created_at ? new Date(ev.created_at).toLocaleString() : ""}`;
+          item.appendChild(left);
+          item.appendChild(right);
+          logsEl.appendChild(item);
+        });
+      }
+    }
+  } catch (_) {
+    if (errEl) {
+      errEl.textContent = "Could not reach Supabase Admin API. Please try again.";
+      errEl.style.display = "block";
+    }
+  }
+}
+
+onEl("open-admin-panel-btn", "click", openAdminPanel);
+onEl("close-admin-btn", "click", () => document.getElementById("admin-modal")?.classList.remove("show"));
+onEl("admin-login-form", "submit", (e) => {
+  e.preventDefault();
+  const pass = document.getElementById("admin-pass-input")?.value || "";
+  fetchAdminStats(pass);
+});
+onEl("admin-refresh-btn", "click", () => {
+  if (adminPasscodeSession) fetchAdminStats(adminPasscodeSession);
+});
+onEl("admin-user-search", "input", (e) => renderAdminLearnersTable(e.target.value));
+document.querySelectorAll(".admin-season-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const mode = btn.dataset.season || "auto";
+    localStorage.setItem(SEASON_OVERRIDE_KEY, mode);
+    sessionStorage.removeItem("ksl_season_banner_closed");
+    applySeasonalTheme(mode);
+  });
+});
+
+// Keyboard shortcut Ctrl+Shift+A or URL ?admin=1 opens Admin Dashboard
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "a") {
+    e.preventDefault();
+    openAdminPanel();
+  }
+});
+if (new URLSearchParams(window.location.search).get("admin") === "1") {
+  setTimeout(openAdminPanel, 500);
+}
+
 attachAntiPasteToCommandInputs();
+applySeasonalTheme();
 boot();
 checkSalahPrayerReminders();
 loadGlobalLeaderboard();

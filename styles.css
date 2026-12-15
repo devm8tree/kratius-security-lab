@@ -1,17 +1,18 @@
 :root {
-  --bg-deep: #050814;
-  --bg-card: rgba(13, 20, 38, 0.94);
-  --bg-elevated: rgba(22, 33, 62, 0.95);
-  --bg-code: #020617;
-  --border: rgba(56, 189, 248, 0.24);
-  --cyan: #22d3ee;
-  --blue: #3b82f6;
+  --bg-deep: #070516;
+  --bg-card: rgba(16, 11, 38, 0.94);
+  --bg-elevated: rgba(26, 18, 58, 0.95);
+  --bg-code: #060412;
+  --border: rgba(168, 85, 247, 0.34);
+  --cyan: #38bdf8;
+  --blue: #6366f1;
   --emerald: #10b981;
   --amber: #f59e0b;
   --gold: #fbbf24;
   --purple: #a855f7;
+  --magenta: #e879f9;
   --text: #f8fafc;
-  --muted: #94a3b8;
+  --muted: #a5b4fc;
 }
 
 /* HIGH-CONTRAST DAYLIGHT THEME FOR SUNLIGHT / OUTDOOR PHONES & TABLETS */
@@ -41,8 +42,9 @@ html, body {
 body {
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   background:
-    radial-gradient(circle at 15% 15%, rgba(34, 211, 238, 0.08), transparent 35%),
-    radial-gradient(circle at 85% 80%, rgba(168, 85, 247, 0.08), transparent 35%),
+    radial-gradient(circle at 12% 14%, rgba(168, 85, 247, 0.2), transparent 38%),
+    radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.15), transparent 36%),
+    radial-gradient(circle at 78% 85%, rgba(217, 70, 239, 0.14), transparent 38%),
     var(--bg-deep);
   color: var(--text);
   overflow: hidden;
@@ -1638,4 +1640,199 @@ body.theme-light .http-pill { background: #f8fafc; }
   .lv-time {
     margin-left: auto;
   }
+}
+
+/* =========================================================================
+   OFFICIAL KRATIUS LIQUID-GLASS LOGO + AUTO SEASONAL THEMES + ADMIN PANEL
+   ========================================================================= */
+.kratius-brand-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1.5px solid rgba(232, 121, 249, 0.65);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.5), 0 0 8px rgba(56, 189, 248, 0.35);
+  flex-shrink: 0;
+  background: #0d0824;
+}
+.kratius-brand-logo.mini {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.neon-btn {
+  background: linear-gradient(135deg, #38bdf8, #8b5cf6, #d946ef);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.45);
+}
+
+/* SEASONAL BANNER & SUBTLE AMBIENT FX LAYER */
+.season-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.44rem 0.78rem;
+  border-radius: 11px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.season-banner.show {
+  display: flex;
+}
+.season-banner button {
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.1rem 0.35rem;
+}
+
+#season-fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9500;
+  overflow: hidden;
+  display: none;
+}
+body.season-christmas #season-fx-layer,
+body.season-newyear #season-fx-layer {
+  display: block;
+}
+
+.season-flake {
+  position: absolute;
+  top: -24px;
+  font-size: 0.85rem;
+  opacity: 0.55;
+  animation: seasonFall linear infinite;
+  user-select: none;
+}
+@keyframes seasonFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.65; }
+  90% { opacity: 0.45; }
+  100% { transform: translateY(105vh) rotate(360deg); opacity: 0; }
+}
+
+/* CHRISTMAS / SEASON'S GREETINGS THEME (Dec 10 - Dec 28) */
+body.season-christmas {
+  --border: rgba(52, 211, 153, 0.36);
+  background:
+    radial-gradient(circle at 12% 10%, rgba(239, 68, 68, 0.18), transparent 36%),
+    radial-gradient(circle at 86% 16%, rgba(16, 185, 129, 0.18), transparent 38%),
+    radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.16), transparent 42%),
+    var(--bg-deep);
+}
+body.season-christmas .season-banner {
+  background: linear-gradient(90deg, rgba(185, 28, 28, 0.32), rgba(16, 185, 129, 0.28), rgba(251, 191, 36, 0.24));
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fef3c7;
+}
+
+/* HAPPY NEW YEAR THEME (Dec 29 - Jan 5) */
+body.season-newyear {
+  --border: rgba(251, 191, 36, 0.42);
+  background:
+    radial-gradient(circle at 16% 14%, rgba(251, 191, 36, 0.2), transparent 38%),
+    radial-gradient(circle at 84% 18%, rgba(168, 85, 247, 0.22), transparent 38%),
+    radial-gradient(circle at 50% 88%, rgba(56, 189, 248, 0.16), transparent 40%),
+    var(--bg-deep);
+}
+body.season-newyear .season-banner {
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.34), rgba(251, 191, 36, 0.32), rgba(56, 189, 248, 0.28));
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fef9c3;
+}
+
+/* LIVE ADMIN ANALYTICS DASHBOARD MODAL */
+.admin-modal-card {
+  text-align: left;
+  max-width: 860px;
+  width: 96%;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 1.15rem;
+}
+.admin-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+}
+.admin-kpi-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 0.68rem 0.78rem;
+}
+.admin-kpi-card span {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.admin-kpi-card strong {
+  display: block;
+  font-size: 1.25rem;
+  color: var(--cyan);
+  margin-top: 0.18rem;
+}
+.admin-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-code);
+  margin-bottom: 0.85rem;
+  max-height: 240px;
+}
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.74rem;
+}
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  white-space: nowrap;
+}
+.admin-table th {
+  position: sticky;
+  top: 0;
+  background: rgba(16, 11, 38, 0.98);
+  color: var(--cyan);
+  font-size: 0.69rem;
+  text-transform: uppercase;
+}
+.admin-logs-list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.admin-log-item {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(168, 85, 247, 0.24);
+  border-radius: 8px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.74rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.admin-season-pills {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
 }

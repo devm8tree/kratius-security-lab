@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#050814" />
+  <meta name="theme-color" content="#070516" />
   <meta name="description" content="Kratius Security Lab — Free Interactive 500-Class Cybersecurity Academy from Beginner to Principal Architect with AI Mentor, Kali/Burp Simulators, Video Guides, CTF Arena & Certificates." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Kratius Security Lab — Interactive 500-Class Cybersecurity Academy</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="icon" href="kratius-logo.jpg" type="image/jpeg" />
+  <link rel="apple-touch-icon" href="kratius-logo.jpg" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
     <!-- LEFT: 300-CLASS SEQUENTIAL RAIL & LEARNER PROFILE -->
     <aside class="rail" id="panel-classes" aria-label="Classes Navigation">
       <div class="brand-card">
-        <div class="logo-hex">K</div>
+        <img src="kratius-logo.jpg" alt="Kratius Security Lab Logo" class="kratius-brand-logo" />
         <div style="flex:1; min-width:0;">
           <h1>KRATIUS LAB</h1>
           <span class="tag-live">OPEN CYBER ACADEMY</span>
@@ -108,7 +108,7 @@
       <!-- COMPACT MOBILE / TABLET HEADER BAR (VISIBLE <= 1024px) -->
       <div class="mobile-top-strip">
         <div class="mob-brand-mini">
-          <div class="logo-hex" style="width:28px; height:28px; font-size:0.88rem;">K</div>
+          <img src="kratius-logo.jpg" alt="Kratius Logo" class="kratius-brand-logo mini" />
           <div>
             <strong>KRATIUS LAB</strong>
             <span id="mob-xp-mini">0 XP • #001</span>
@@ -118,6 +118,12 @@
           <button type="button" id="mob-auth-mini-btn" class="mob-mini-pill">🔐 Account</button>
           <button type="button" id="mob-theme-mini-btn" class="icon-btn" style="width:32px; height:32px;" title="Toggle Theme">🌙</button>
         </div>
+      </div>
+
+      <!-- AUTO-SWITCHING SEASONAL GREETING BANNER (Christmas / New Year) -->
+      <div id="season-banner" class="season-banner" aria-live="polite">
+        <span id="season-banner-text"></span>
+        <button type="button" id="close-season-banner-btn" title="Hide seasonal banner">✕</button>
       </div>
 
       <header class="mission-topbar">
@@ -660,13 +666,89 @@
         <small id="notif-status-text" style="display:block; margin-top:0.3rem; font-size:0.71rem; color:var(--muted);"></small>
       </div>
 
-      <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem;">
+      <div style="border-top:1px solid rgba(148,163,184,0.25); padding-top:0.75rem; margin-bottom:0.75rem;">
         <strong style="font-size:0.78rem; color:#fde68a; display:block; margin-bottom:0.35rem;">🔄 Move Progress Between Phone &amp; Laptop</strong>
         <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.45rem;">
           <button type="button" id="export-sync-btn" class="neon-btn secondary">📋 Copy My Save Code</button>
           <button type="button" id="import-sync-btn" class="neon-btn">📥 Load Save Code</button>
         </div>
         <input id="sync-code-input" class="sim-input" type="text" placeholder="Paste your Kratius Save Code here to restore on another device..." style="margin-bottom:0;" />
+      </div>
+
+      <div style="border-top:1px solid rgba(148,163,184,0.2); padding-top:0.65rem; display:flex; justify-content:space-between; align-items:center;">
+        <small style="color:var(--muted); font-size:0.71rem;">Kratius Security Lab • Admin</small>
+        <button type="button" id="open-admin-panel-btn" class="ghost-btn" style="font-size:0.72rem; padding:0.28rem 0.6rem;">🛡 Open Admin Panel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBTLE SEASONAL AMBIENT FX LAYER (SNOW / NEW YEAR SPARKLES) -->
+  <div id="season-fx-layer" aria-hidden="true"></div>
+
+  <!-- LIVE ADMIN ANALYTICS DASHBOARD MODAL -->
+  <div id="admin-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card admin-modal-card">
+      <div class="lg-header">
+        <div style="display:flex; align-items:center; gap:0.65rem;">
+          <img src="kratius-logo.jpg" alt="Kratius" class="kratius-brand-logo mini" />
+          <div>
+            <span class="cyber-chip">🛡 Kratius Admin Command Center</span>
+            <h3 style="margin-top:0.2rem;">Live Lab Users, Stats &amp; Activity</h3>
+          </div>
+        </div>
+        <button type="button" id="close-admin-btn" class="ghost-btn">✕ Close</button>
+      </div>
+
+      <!-- ADMIN LOGIN GATE -->
+      <div id="admin-auth-gate">
+        <p style="font-size:0.82rem; color:var(--muted); margin-bottom:0.65rem;">
+          Enter your Admin Passcode to load live learner statistics, progress tables, and real-time activity logs from Supabase.
+        </p>
+        <form id="admin-login-form" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <input id="admin-pass-input" class="sim-input" type="password" placeholder="Enter Admin Passcode..." style="flex:1; min-width:180px; margin-bottom:0;" required />
+          <button type="submit" class="neon-btn emerald">🔓 Unlock Dashboard</button>
+        </form>
+        <div id="admin-auth-err" class="puzzle-feedback" style="display:none; border-left-color:#f43f5e; margin-top:0.55rem;"></div>
+      </div>
+
+      <!-- ADMIN DASHBOARD CONTENT -->
+      <div id="admin-dash-body" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.65rem;">
+          <strong style="font-size:0.76rem; color:var(--cyan);">🎨 Seasonal Theme Mode (Auto-switches by Date):</strong>
+          <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+            <button type="button" class="mini-chip admin-season-btn" data-season="auto">📅 Auto</button>
+            <button type="button" class="mini-chip admin-season-btn" data-season="christmas">🎄 Christmas</button>
+            <button type="button" class="mini-chip admin-season-btn" data-season="newyear">🎆 New Year</button>
+            <button type="button" class="mini-chip admin-season-btn" data-season="normal">🌌 Normal</button>
+            <button type="button" id="admin-refresh-btn" class="mini-chip" style="border-color:var(--emerald); color:#34d399;">🔄 Refresh Live Stats</button>
+          </div>
+        </div>
+
+        <div class="admin-kpi-grid" id="admin-kpi-grid"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.4rem; flex-wrap:wrap;">
+          <h4 style="font-size:0.75rem; color:var(--cyan); text-transform:uppercase;">👥 Registered Learners &amp; Progress</h4>
+          <input id="admin-user-search" class="cyber-search" type="text" placeholder="Filter learners..." style="max-width:220px;" />
+        </div>
+        <div class="admin-table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Learner</th>
+                <th>Path</th>
+                <th>XP</th>
+                <th>Solved</th>
+                <th>Current</th>
+                <th>Streak</th>
+                <th>Last Active</th>
+              </tr>
+            </thead>
+            <tbody id="admin-learners-tbody"></tbody>
+          </table>
+        </div>
+
+        <h4 style="font-size:0.75rem; color:var(--cyan); text-transform:uppercase; margin-bottom:0.4rem;">📡 Live Activity Feed (Signups, Logins, Solved Classes &amp; CTF)</h4>
+        <div id="admin-logs-list" class="admin-logs-list"></div>
       </div>
     </div>
   </div>
@@ -805,7 +887,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="curriculum.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
