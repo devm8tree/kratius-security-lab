@@ -4371,16 +4371,61 @@ onEl("test-notif-btn", "click", async () => {
   }
 });
 
-// 18. Auto-Switching Seasonal Themes (Christmas Dec 10–28 • New Year Dec 29–Jan 5 • Normal Jan 6–Dec 9)
+// 18. Year-Round Auto-Switching Celebration Engine (Gregorian + Hijri Islamic Calendar + DEVM8 Birthday!)
 const SEASON_OVERRIDE_KEY = "kratius_season_override_v21";
 
+function getNthWeekdayOfMonth(year, month1Based, weekday0Sun, nth) {
+  const first = new Date(year, month1Based - 1, 1);
+  const offset = (weekday0Sun - first.getDay() + 7) % 7;
+  return 1 + offset + (nth - 1) * 7;
+}
+
+function getHijriMonthDay(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
+      month: "numeric",
+      day: "numeric"
+    }).formatToParts(now);
+    const hm = Number(parts.find((p) => p.type === "month")?.value || 0);
+    const hd = Number(parts.find((p) => p.type === "day")?.value || 0);
+    if (hm && hd) return { hm, hd };
+  } catch (_) {}
+  return { hm: 0, hd: 0 };
+}
+
 function detectCalendarSeason(now = new Date()) {
+  const y = now.getFullYear();
   const m = now.getMonth() + 1; // 1..12
   const d = now.getDate();      // 1..31
-  // Christmas & Season's Greetings through 3 days after Christmas (Dec 10 – Dec 28)
-  if (m === 12 && d >= 10 && d <= 28) return "christmas";
-  // Happy New Year transition (Dec 29 – Jan 5)
+
+  // 1. September 21 — DEVM8's Birthday! (Highest priority!)
+  if (m === 9 && d === 21) return "devm8_bday";
+
+  // 2. Islamic Hijri Celebrations (Auto-calculated accurately every year!)
+  const { hm, hd } = getHijriMonthDay(now);
+  if (hm === 10 && hd >= 1 && hd <= 3) return "eid_fitr";       // 1–3 Shawwal (Eid al-Fitr)
+  if (hm === 12 && hd >= 10 && hd <= 13) return "eid_kabir";    // 10–13 Dhul Hijjah (Eid al-Kabir / Eid al-Adha)
+  if (hm === 9 && hd >= 1 && hd <= 3) return "ramadan";         // Start of Ramadan
+
+  // 3. Major Global & National Celebrations
+  if (m === 12 && d >= 10 && d <= 28) return "christmas";       // Christmas through 3 days after
   if ((m === 12 && d >= 29) || (m === 1 && d <= 5)) return "newyear";
+  if (m === 2 && d === 14) return "valentines";
+  if (m === 3 && d === 8) return "womens_day";
+  if (m === 5 && d === 1) return "workers_day";
+  if (m === 5 && d === getNthWeekdayOfMonth(y, 5, 0, 2)) return "mothers_day"; // 2nd Sunday of May
+  if (m === 6 && d === getNthWeekdayOfMonth(y, 6, 0, 3)) return "fathers_day"; // 3rd Sunday of June
+
+  // 4. Independence Day (Nigeria Oct 1 + smart timezone support for US/GH/IN/PK/KE/ZA)
+  const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_) { return ""; } })();
+  if (m === 10 && d === 1) return "independence";
+  if (m === 7 && d === 4 && /^America\//.test(tz)) return "independence";
+  if (m === 3 && d === 6 && tz === "Africa/Accra") return "independence";
+  if (m === 8 && d === 14 && tz === "Asia/Karachi") return "independence";
+  if (m === 8 && d === 15 && tz === "Asia/Kolkata") return "independence";
+  if (m === 12 && d === 12 && tz === "Africa/Nairobi") return "independence";
+  if (m === 4 && d === 27 && tz === "Africa/Johannesburg") return "independence";
+
   return "normal";
 }
 
@@ -4388,50 +4433,103 @@ function applySeasonalTheme(forcedMode = null) {
   const savedOverride = forcedMode !== null ? forcedMode : (localStorage.getItem(SEASON_OVERRIDE_KEY) || "auto");
   const mode = savedOverride === "auto" ? detectCalendarSeason() : savedOverride;
 
-  document.body.classList.remove("season-christmas", "season-newyear");
+  document.body.classList.remove(
+    "season-christmas",
+    "season-newyear",
+    "season-eid",
+    "season-birthday",
+    "season-festive",
+    "season-independence"
+  );
   const banner = document.getElementById("season-banner");
   const bText = document.getElementById("season-banner-text");
   const fx = document.getElementById("season-fx-layer");
-
   if (fx) fx.innerHTML = "";
 
-  if (mode === "christmas") {
-    document.body.classList.add("season-christmas");
-    if (bText) bText.textContent = "🎄 Season's Greetings & Merry Christmas from Kratius Security Lab! Keep building your cyber superpowers this holiday! ❄️✨";
-    if (banner && !sessionStorage.getItem("ksl_season_banner_closed")) banner.classList.add("show");
-    if (fx) {
-      const icons = ["❄️", "✨", "❄️", "🎄", "⭐"];
-      for (let i = 0; i < 16; i++) {
-        const s = document.createElement("span");
-        s.className = "season-flake";
-        s.textContent = icons[i % icons.length];
-        s.style.left = `${(i * 6.4 + 2) % 98}%`;
-        s.style.animationDuration = `${8 + (i % 6) * 2.1}s`;
-        s.style.animationDelay = `${(i % 7) * 1.1}s`;
-        s.style.fontSize = `${0.72 + (i % 3) * 0.22}rem`;
-        fx.appendChild(s);
-      }
+  const yr = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+  const THEMES = {
+    devm8_bday: {
+      cls: "season-birthday",
+      msg: "🎂 It's DEVM8's Birthday! Happy Birthday to Our Dev! 🎉👑✨ Wishing DEVM8 an awesome year ahead!",
+      icons: ["🎂", "🎉", "🎈", "👑", "✨"]
+    },
+    christmas: {
+      cls: "season-christmas",
+      msg: "🎄 Season's Greetings & Merry Christmas from Kratius Security Lab! Keep building your cyber superpowers this holiday! ❄️✨",
+      icons: ["❄️", "✨", "❄️", "🎄", "⭐"]
+    },
+    newyear: {
+      cls: "season-newyear",
+      msg: `🎆 Happy New Year ${yr} from Kratius Security Lab! Fresh year, new skills—let's conquer 500 cyber classes together! 🥂🚀`,
+      icons: ["✨", "🎆", "⭐", "🎉", "💫"]
+    },
+    eid_fitr: {
+      cls: "season-eid",
+      msg: "🌙 Eid Mubarak! Wishing you joy, peace & endless blessings this Eid al-Fitr from Kratius Security Lab! ✨🕌",
+      icons: ["🌙", "✨", "⭐", "🕌", "💫"]
+    },
+    eid_kabir: {
+      cls: "season-eid",
+      msg: "🕌 Eid Mubarak! Happy Eid al-Kabir (Eid al-Adha) from Kratius Security Lab—wishing you peace & abundant blessings! 🌙✨",
+      icons: ["🕌", "🌙", "✨", "⭐", "💚"]
+    },
+    ramadan: {
+      cls: "season-eid",
+      msg: "🌙 Ramadan Mubarak! Wishing you a peaceful, focused & blessed month of growth from Kratius Security Lab! ✨",
+      icons: ["🌙", "✨", "⭐", "🕌", "💫"]
+    },
+    independence: {
+      cls: "season-independence",
+      msg: "🎉 Happy Independence Day! Celebrating freedom, unity & building a safer digital future together! 💚✨",
+      icons: ["🎉", "✨", "⭐", "💚", "🎊"]
+    },
+    mothers_day: {
+      cls: "season-festive",
+      msg: "💐 Happy Mother's Day! Celebrating all the incredible mothers who inspire and support us every day! ❤️✨",
+      icons: ["💐", "❤️", "🌸", "✨", "💖"]
+    },
+    fathers_day: {
+      cls: "season-festive",
+      msg: "👔 Happy Father's Day! Celebrating all amazing fathers and mentors around the world! 💙✨",
+      icons: ["💙", "⭐", "✨", "🏆", "🎉"]
+    },
+    valentines: {
+      cls: "season-festive",
+      msg: "❤️ Happy Valentine's Day from Kratius Security Lab! Spread kindness, love & strong encryption! 💌✨",
+      icons: ["❤️", "✨", "💖", "💌", "⭐"]
+    },
+    womens_day: {
+      cls: "season-festive",
+      msg: "💐 Happy International Women's Day! Celebrating women breaking barriers in cybersecurity & tech! ✨🚀",
+      icons: ["💐", "✨", "💜", "⭐", "🌟"]
+    },
+    workers_day: {
+      cls: "season-festive",
+      msg: "🛠️ Happy Workers' Day! Every class you complete brings you closer to your dream cybersecurity career! 🚀✨",
+      icons: ["🚀", "✨", "⭐", "⚡", "🎉"]
     }
-  } else if (mode === "newyear") {
-    document.body.classList.add("season-newyear");
-    const yr = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
-    if (bText) bText.textContent = `🎆 Happy New Year ${yr} from Kratius Security Lab! Fresh year, new skills—let's conquer 500 cyber classes together! 🥂🚀`;
-    if (banner && !sessionStorage.getItem("ksl_season_banner_closed")) banner.classList.add("show");
-    if (fx) {
-      const icons = ["✨", "🎆", "⭐", "🎉", "💫"];
-      for (let i = 0; i < 16; i++) {
-        const s = document.createElement("span");
-        s.className = "season-flake";
-        s.textContent = icons[i % icons.length];
-        s.style.left = `${(i * 6.3 + 3) % 98}%`;
-        s.style.animationDuration = `${7 + (i % 5) * 1.9}s`;
-        s.style.animationDelay = `${(i % 6) * 0.9}s`;
-        s.style.fontSize = `${0.78 + (i % 3) * 0.2}rem`;
-        fx.appendChild(s);
-      }
-    }
-  } else {
+  };
+
+  const cfg = THEMES[mode];
+  if (!cfg) {
     if (banner) banner.classList.remove("show");
+    return;
+  }
+
+  document.body.classList.add(cfg.cls);
+  if (bText) bText.textContent = cfg.msg;
+  if (banner && !sessionStorage.getItem("ksl_season_banner_closed")) banner.classList.add("show");
+  if (fx) {
+    for (let i = 0; i < 16; i++) {
+      const s = document.createElement("span");
+      s.className = "season-flake";
+      s.textContent = cfg.icons[i % cfg.icons.length];
+      s.style.left = `${(i * 6.3 + 2) % 98}%`;
+      s.style.animationDuration = `${7.5 + (i % 6) * 2}s`;
+      s.style.animationDelay = `${(i % 7) * 1.0}s`;
+      s.style.fontSize = `${0.74 + (i % 3) * 0.22}rem`;
+      fx.appendChild(s);
+    }
   }
 }
 
@@ -4589,14 +4687,14 @@ onEl("admin-refresh-btn", "click", () => {
   if (adminPasscodeSession) fetchAdminStats(adminPasscodeSession);
 });
 onEl("admin-user-search", "input", (e) => renderAdminLearnersTable(e.target.value));
-document.querySelectorAll(".admin-season-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const mode = btn.dataset.season || "auto";
-    localStorage.setItem(SEASON_OVERRIDE_KEY, mode);
-    sessionStorage.removeItem("ksl_season_banner_closed");
-    applySeasonalTheme(mode);
-  });
+onEl("admin-season-select", "change", (e) => {
+  const mode = e.target.value || "auto";
+  localStorage.setItem(SEASON_OVERRIDE_KEY, mode);
+  sessionStorage.removeItem("ksl_season_banner_closed");
+  applySeasonalTheme(mode);
 });
+const initSeasonSel = document.getElementById("admin-season-select");
+if (initSeasonSel) initSeasonSel.value = localStorage.getItem(SEASON_OVERRIDE_KEY) || "auto";
 
 // Keyboard shortcut Ctrl+Shift+A or URL ?admin=1 opens Admin Dashboard
 window.addEventListener("keydown", (e) => {

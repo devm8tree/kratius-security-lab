@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="kratius-logo.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" href="kratius-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -714,12 +714,22 @@
       <!-- ADMIN DASHBOARD CONTENT -->
       <div id="admin-dash-body" style="display:none;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.65rem;">
-          <strong style="font-size:0.76rem; color:var(--cyan);">🎨 Seasonal Theme Mode (Auto-switches by Date):</strong>
-          <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
-            <button type="button" class="mini-chip admin-season-btn" data-season="auto">📅 Auto</button>
-            <button type="button" class="mini-chip admin-season-btn" data-season="christmas">🎄 Christmas</button>
-            <button type="button" class="mini-chip admin-season-btn" data-season="newyear">🎆 New Year</button>
-            <button type="button" class="mini-chip admin-season-btn" data-season="normal">🌌 Normal</button>
+          <strong style="font-size:0.76rem; color:var(--cyan);">🎨 Auto Celebration Theme (Preview Any Holiday):</strong>
+          <div style="display:flex; gap:0.35rem; flex-wrap:wrap; align-items:center;">
+            <select id="admin-season-select" class="cyber-select" style="width:auto; min-width:190px; padding:0.28rem 0.5rem; font-size:0.73rem;">
+              <option value="auto">📅 Auto (Live Calendar &amp; Hijri)</option>
+              <option value="devm8_bday">🎂 Sep 21 — DEVM8 Birthday</option>
+              <option value="christmas">🎄 Christmas (Dec 10–28)</option>
+              <option value="newyear">🎆 Happy New Year (Dec 29–Jan 5)</option>
+              <option value="eid_fitr">🌙 Eid al-Fitr (Auto Hijri)</option>
+              <option value="eid_kabir">🕌 Eid al-Kabir (Auto Hijri)</option>
+              <option value="ramadan">🌙 Ramadan Mubarak</option>
+              <option value="independence">🇳🇬 Independence Day</option>
+              <option value="mothers_day">💐 Mother's Day</option>
+              <option value="fathers_day">👔 Father's Day</option>
+              <option value="valentines">❤️ Valentine's Day</option>
+              <option value="normal">🌌 Normal Kratius Theme</option>
+            </select>
             <button type="button" id="admin-refresh-btn" class="mini-chip" style="border-color:var(--emerald); color:#34d399;">🔄 Refresh Live Stats</button>
           </div>
         </div>
@@ -887,7 +897,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=21"></script>
-  <script src="app.js?v=21"></script>
+  <script src="curriculum.js?v=22"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>
