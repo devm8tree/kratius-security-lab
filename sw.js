@@ -1,4 +1,4 @@
-const CACHE_NAME = "kratius-lab-pwa-v17";
+const CACHE_NAME = "kratius-lab-pwa-v18";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
@@ -32,6 +32,27 @@ self.addEventListener("fetch", (e) => {
         return res;
       })
       .catch(() => caches.match(e.request))
+  );
+});
+
+// True Closed-App Web Push receiver (fires even when phone browser is completely closed!)
+self.addEventListener("push", (e) => {
+  let data = {
+    title: "⚡ Kratius Security Lab",
+    body: "Time for a quick 5-minute cybersecurity session to keep your streak alive!",
+    tag: "kratius-push"
+  };
+  try {
+    if (e.data) data = { ...data, ...e.data.json() };
+  } catch (_) {}
+  e.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: "icon.svg",
+      badge: "icon.svg",
+      tag: data.tag || "kratius-push",
+      renotify: true
+    })
   );
 });
 

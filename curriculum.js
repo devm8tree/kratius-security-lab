@@ -747,7 +747,7 @@ const CELEBRATION_PACKS = [
   { emojis: ["🦋", "💫", "👑", "🥳", "🎉"], praise: "Great focus! Your cybersecurity instincts are growing fast!" }
 ];
 
-// 12 Distinct Interactive Brain-Thinking Mechanics (Never repeats twice in a row!)
+// 15 Distinct Interactive Brain-Thinking Mechanics (Never repeats twice in a row!)
 const MECHANIC_TYPES = [
   "header-hunt",       // 1. Inspect shuffled packets & decode header
   "method-composer",   // 2. Build the right HTTP Verb (POST vs GET) & Content-Type
@@ -760,7 +760,10 @@ const MECHANIC_TYPES = [
   "idor-code-review",  // 9. Click the vulnerable line in a 5-line controller & patch it
   "sql-param-lab",     // 10. Choose true PreparedStatement binding over fake regex/blacklist fixes
   "jwt-claim-auditor", // 11. Diagnose the exact JWT flaw (alg:none / expired / leaked secret)
-  "cors-csp-hardener"  // 12. Replace dangerous CORS/CSP config with strict allowlist policy
+  "cors-csp-hardener", // 12. Replace dangerous CORS/CSP config with strict allowlist policy
+  "phishing-spotter",  // 13. Inspect a suspicious email & catch the lookalike domain + spoofed Reply-To
+  "packet-inspector",  // 14. Mini Wireshark frame table — spot the anomalous cleartext/beacon packet
+  "firewall-builder"   // 15. Lock down exposed DB/SSH ports while keeping public HTTPS open
 ];
 
 function getServerChallengeGuide(num) {

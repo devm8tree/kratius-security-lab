@@ -278,6 +278,8 @@ async function syncProgressToSupabase(dbObj) {
         xp: dbObj.xp || 0,
         unlocked_max: dbObj.unlockedMax || 1,
         active_num: dbObj.activeNum || 1,
+        solved_count: Object.keys(dbObj.solved || {}).filter((k) => dbObj.solved[k]).length,
+        streak_days: Number((JSON.parse(localStorage.getItem(STREAK_KEY) || "{}").count) || 1),
         solved: dbObj.solved || {},
         steps: dbObj.steps || {},
         updated_at: new Date().toISOString()
@@ -585,7 +587,10 @@ const MECHANIC_LABELS = {
   "idor-code-review": "Controller Code Audit",
   "sql-param-lab": "SQL Parameter Builder",
   "jwt-claim-auditor": "Token Claim Auditor",
-  "cors-csp-hardener": "CORS & Policy Hardener"
+  "cors-csp-hardener": "CORS & Policy Hardener",
+  "phishing-spotter": "📧 Phishing Email Spotter",
+  "packet-inspector": "🦈 Mini Wireshark Inspector",
+  "firewall-builder": "🧱 Firewall Rule Builder"
 };
 
 function getStepSummaryText(m, step, solved) {
@@ -796,6 +801,179 @@ function renderSimulator() {
   const m = getMission();
   const pane = document.getElementById("tab-sim");
   const slot = m.correctSlot;
+
+  // 13. PHISHING-SPOTTER (Interactive Suspicious Email Inspector!)
+  if (m.mechanic === "phishing-spotter") {
+    const flags = [
+      { txt: `From: IT Payroll Support <payroll@kratius-corp.com>  (Reply-To: urgent-verify@kratiuz-pay-login.ru)`, bad: true },
+      { txt: `Date: Tue, 15 Dec 2026 09:14:00 +0000`, bad: false },
+      { txt: `Message-ID: <mail-${m.code}@relay.internal>`, bad: false }
+    ];
+    flags.splice(slot, 0, { txt: `Link: https://kratiuz-pay-login.ru/sso/reset?class=${m.code}  ("Act in 15 mins or account locked!")`, bad: true });
+
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. Inspect Suspicious Corporate Email (Click Any Phishing Red Flag)</h4>
+          <div id="ph-list"></div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Choose the Safe SOC Analyst Action</h4>
+          <div id="ph-status" class="code-view">Click a spoofed Reply-To or lookalike domain line in Panel 1 first!</div>
+          <div id="ph-quiz" style="display:none;">
+            <button class="choice-btn" data-ok="0">Click the link in incognito mode and enter a test password</button>
+            <button class="choice-btn" data-ok="1">Report &amp; quarantine the email, verify via official domain, and block the lookalike domain</button>
+            <button class="choice-btn" data-ok="0">Reply directly to the sender asking if it is legitimate</button>
+          </div>
+          <div id="ph-fb" class="puzzle-feedback" style="display:none;"></div>
+        </div>
+      </div>
+    `;
+    const list = document.getElementById("ph-list");
+    flags.forEach((f) => {
+      const r = document.createElement("div");
+      r.className = "pkt-row";
+      r.textContent = f.txt;
+      r.addEventListener("click", () => {
+        pane.querySelectorAll(".pkt-row").forEach((x) => x.classList.remove("selected"));
+        r.classList.add("selected");
+        if (f.bad) {
+          document.getElementById("ph-status").textContent = "🚨 Red Flag Caught! Lookalike domain ('kratiuz-pay-login.ru') + urgency pressure = classic credential phishing.";
+          document.getElementById("ph-quiz").style.display = "block";
+          advanceStep(1, "Phishing indicator caught! Now pick the safest SOC response.");
+        } else {
+          document.getElementById("ph-status").textContent = "That header line looks normal—look closely at Reply-To and the clickable domain spelling!";
+        }
+      });
+      list.appendChild(r);
+    });
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("ph-fb");
+        fb.style.display = "block";
+        if (b.dataset.ok === "1") {
+          b.classList.add("correct");
+          fb.textContent = `Spot on SOC instincts! Next in Tab 2: ${m.challengePrompt}`;
+          advanceStep(2, `Phishing neutralized! Open Tab 2 for: ${m.challengeMode}`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "Never click suspicious lookalike links or reply to spoofed addresses—quarantine and verify out-of-band!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 14. PACKET-INSPECTOR (Mini Wireshark Frame Capture Table!)
+  if (m.mechanic === "packet-inspector") {
+    const frames = [
+      { label: `#101  10.0.1.15 → 10.0.1.1   DNS   Standard query A api.kratius.local`, bad: false, detail: "Normal internal DNS lookup over UDP/53." },
+      { label: `#102  10.0.1.15 → 93.184.216.34  TLSv1.3  Application Data (Encrypted)`, bad: false, detail: "Encrypted HTTPS session on TCP/443 — payload protected." }
+    ];
+    frames.splice(slot, 0, {
+      label: `#103  10.0.1.15 → 198.51.100.77  HTTP  POST /login (Cleartext pwd=Admin${m.code}!)`,
+      bad: true,
+      detail: `🚨 CLEARTEXT CREDENTIAL LEAK ON TCP/80!\nPayload visible on wire: user=ops&pwd=Admin${m.code} (Zero TLS encryption!)`
+    });
+
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. 🦈 Mini Wireshark Capture — Click the Unsafe Network Frame</h4>
+          <div id="pk-list"></div>
+        </div>
+        <div class="sim-box">
+          <h4>2. Frame Inspector &amp; Remediation</h4>
+          <div id="pk-detail" class="code-view">Select a captured packet frame in Panel 1 to inspect its wire payload...</div>
+          <div id="pk-quiz" style="display:none;">
+            <button class="choice-btn" data-ok="0">Hide the password using Base64 over plain HTTP port 80</button>
+            <button class="choice-btn" data-ok="1">Enforce HTTPS (TLS 1.3) + HSTS so credentials are always encrypted in transit</button>
+            <button class="choice-btn" data-ok="0">Disable DNS on the network</button>
+          </div>
+          <div id="pk-fb" class="puzzle-feedback" style="display:none;"></div>
+        </div>
+      </div>
+    `;
+    const list = document.getElementById("pk-list");
+    frames.forEach((fr) => {
+      const r = document.createElement("div");
+      r.className = "pkt-row";
+      r.textContent = fr.label;
+      r.addEventListener("click", () => {
+        pane.querySelectorAll(".pkt-row").forEach((x) => x.classList.remove("selected"));
+        r.classList.add("selected");
+        document.getElementById("pk-detail").textContent = fr.detail;
+        if (fr.bad) {
+          document.getElementById("pk-quiz").style.display = "block";
+          advanceStep(1, "Cleartext packet spotted in capture! Pick the right transport fix.");
+        }
+      });
+      list.appendChild(r);
+    });
+    pane.querySelectorAll(".choice-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fb = document.getElementById("pk-fb");
+        fb.style.display = "block";
+        if (b.dataset.ok === "1") {
+          b.classList.add("correct");
+          fb.textContent = `Clean packet analysis! Next in Tab 2: ${m.challengePrompt}`;
+          advanceStep(2, `Transport secured! Open Tab 2 for: ${m.challengeMode}`);
+        } else {
+          b.classList.add("wrong");
+          fb.textContent = "Base64 is NOT encryption—only TLS/HTTPS with HSTS protects credentials on the wire!";
+        }
+      });
+    });
+    return;
+  }
+
+  // 15. FIREWALL-BUILDER (Interactive Ingress Policy Hardening!)
+  if (m.mechanic === "firewall-builder") {
+    pane.innerHTML = `
+      <div class="sim-grid">
+        <div class="sim-box">
+          <h4>1. 🧱 Harden Server Ingress Firewall Rules (Class #${m.code})</h4>
+          <label style="font-size:0.74rem;">TCP Port 443 (Public HTTPS Web App):</label>
+          <select id="fw-443" class="sim-select">
+            <option value="">-- Choose Rule --</option>
+            <option value="allow_all">ALLOW from 0.0.0.0/0 (Public Web Users)</option>
+            <option value="deny_all">DENY ALL</option>
+          </select>
+          <label style="font-size:0.74rem;">TCP Port 5432 (Internal Postgres Database):</label>
+          <select id="fw-db" class="sim-select">
+            <option value="">-- Choose Rule --</option>
+            <option value="allow_all">ALLOW from 0.0.0.0/0 (Entire Internet)</option>
+            <option value="internal_only">ALLOW strictly from 10.0.0.0/8 (App Subnet Only)</option>
+          </select>
+          <label style="font-size:0.74rem;">TCP Port 22 (SSH Admin Access):</label>
+          <select id="fw-ssh" class="sim-select">
+            <option value="">-- Choose Rule --</option>
+            <option value="allow_all">ALLOW from 0.0.0.0/0 (Open to Bots)</option>
+            <option value="vpn_only">ALLOW strictly from Corporate VPN / Bastion IP</option>
+          </select>
+          <button id="fw-apply" class="neon-btn emerald">Deploy Firewall Policy</button>
+        </div>
+        <div class="sim-box">
+          <h4>2. Firewall Audit Result</h4>
+          <div id="fw-out" class="code-view">Configure all 3 ingress ports using Least Privilege, then click Deploy!</div>
+        </div>
+      </div>
+    `;
+    document.getElementById("fw-apply").addEventListener("click", () => {
+      const r443 = document.getElementById("fw-443").value;
+      const rDb = document.getElementById("fw-db").value;
+      const rSsh = document.getElementById("fw-ssh").value;
+      const out = document.getElementById("fw-out");
+      advanceStep(1);
+      if (r443 === "allow_all" && rDb === "internal_only" && rSsh === "vpn_only") {
+        out.textContent = `🔥 Firewall Hardened ✓\n• 443/tcp → Public HTTPS Open\n• 5432/tcp → Private Subnet Only\n• 22/tcp → Bastion/VPN Only\n\nNext in Tab 2: ${m.challengePrompt}`;
+        advanceStep(2, `Firewall locked down! Open Tab 2 for: ${m.challengeMode}`);
+      } else {
+        out.textContent = "Check all 3 rules: keep HTTPS (443) public, restrict Postgres (5432) to the internal app subnet, and lock SSH (22) to VPN/Bastion only!";
+      }
+    });
+    return;
+  }
 
   // 1. HEADER-HUNT
   if (m.mechanic === "header-hunt") {
@@ -3186,6 +3364,36 @@ const LESSON_NOTES_BY_MECHANIC = {
     nodeA: "External Site",
     packet: "Origin Allowlist",
     nodeB: "Protected API"
+  },
+  "phishing-spotter": {
+    learn: "How to catch spoofed Reply-To addresses, lookalike domains, and fake urgency pressure in phishing emails.",
+    why: "Over 80% of real-world breaches start with a single convincing phishing email targeting an employee.",
+    step1: "In Tab 1 (Puzzle), inspect the email headers & link in Panel 1 to flag the spoofed domain, then pick the safe SOC response.",
+    step2: "In Tab 2 (Hands-On Tool), complete the verification command by hand to capture your live flag.",
+    keywords: ["Lookalike Domain", "Spoofed Reply-To", "SOC Quarantine"],
+    nodeA: "Fake Sender",
+    packet: "kratiuz-login.ru 🚨",
+    nodeB: "Email Quarantine"
+  },
+  "packet-inspector": {
+    learn: "How network analysts read packet captures (like Wireshark) to spot unencrypted cleartext credentials on the wire.",
+    why: "Any login or API key sent over plain HTTP (port 80) can be sniffed instantly on shared Wi-Fi or compromised routers.",
+    step1: "In Tab 1 (Puzzle), click through the captured network frames in Panel 1 to spot the cleartext leak, then choose the TLS defense.",
+    step2: "In Tab 2 (Hands-On Tool), type the verification step by hand to earn your live flag.",
+    keywords: ["Wireshark Frames", "Cleartext Risk", "TLS 1.3 + HSTS"],
+    nodeA: "Wire Capture",
+    packet: "HTTP Cleartext 🚨",
+    nodeB: "TLS 1.3 Tunnel"
+  },
+  "firewall-builder": {
+    learn: "How to design least-privilege ingress firewall rules that keep HTTPS open while hiding databases and SSH from the public internet.",
+    why: "Exposing Postgres (5432) or SSH (22) to 0.0.0.0/0 invites nonstop automated brute-force attacks within minutes.",
+    step1: "In Tab 1 (Puzzle), lock down all 3 firewall ports in Panel 1 and deploy your hardened policy.",
+    step2: "In Tab 2 (Hands-On Tool), run the verification check by hand to reveal your live flag.",
+    keywords: ["Ingress Firewall", "0.0.0.0/0 Risk", "Bastion & Private Subnet"],
+    nodeA: "Public Internet",
+    packet: "443 ✓ | 5432/22 🔒",
+    nodeB: "Hardened Server"
   }
 };
 
@@ -3491,7 +3699,12 @@ function playLessonVideo() {
   if (playBtn) playBtn.textContent = "⏸ Pause";
   if (!lvVoiceMuted && lvTime < 1) {
     const m = getMission();
-    const clipKey = `mech_${m.mechanic}`;
+    const audioMap = {
+      "phishing-spotter": "mech_header-detective",
+      "packet-inspector": "mech_header-hunt",
+      "firewall-builder": "mech_rbac-matrix"
+    };
+    const clipKey = audioMap[m.mechanic] || `mech_${m.mechanic}`;
     playNeuralClip(clipKey, `Class #${m.code}: ${m.shortTitle}`, true);
   }
   lvRafId = requestAnimationFrame(lvTick);
@@ -3935,6 +4148,135 @@ onEl("save-profile-btn", "click", () => {
   checkSalahPrayerReminders();
 });
 
+// 17. Live Global Leaderboard (Supabase RPC) + True Closed-App Web Push Subscription
+const KRATIUS_VAPID_PUBLIC_KEY = "BKwAv_m7lwlKL_pGRFoM-olBnqCKR56jXuPRn-kXS7cXIKcHC0glPfE_wdVMla-iUgSJg5xhrjTVKeJlDybfIv8";
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const out = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) out[i] = rawData.charCodeAt(i);
+  return out;
+}
+
+async function subscribeClosedAppWebPush(prefs) {
+  const cfg = getSupabaseConfig();
+  const sess = getActiveSession();
+  if (!cfg || !sess || !sess.sbAccessToken || !sess.sbUserId) return { ok: false, reason: "local_only" };
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return { ok: false, reason: "no_push_api" };
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(KRATIUS_VAPID_PUBLIC_KEY)
+      });
+    }
+    const subJson = sub.toJSON();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/rest/v1/kratius_push_subscriptions`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${sess.sbAccessToken}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates"
+      },
+      body: JSON.stringify({
+        user_id: sess.sbUserId,
+        endpoint: subJson.endpoint,
+        p256dh: subJson.keys && subJson.keys.p256dh ? subJson.keys.p256dh : "",
+        auth: subJson.keys && subJson.keys.auth ? subJson.keys.auth : "",
+        vibe: prefs.vibe || "none",
+        city: prefs.city || "",
+        country: prefs.country || "",
+        timezone: tz,
+        updated_at: new Date().toISOString()
+      })
+    });
+    return { ok: res.ok };
+  } catch (_) {
+    return { ok: false, reason: "subscribe_error" };
+  }
+}
+
+async function triggerCloudTestPush() {
+  const cfg = getSupabaseConfig();
+  const sess = getActiveSession();
+  if (!cfg || !sess || !sess.sbAccessToken) return null;
+  try {
+    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/functions/v1/kratius-push-dispatch`, {
+      method: "POST",
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${sess.sbAccessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ action: "test" })
+    });
+    return await res.json();
+  } catch (_) {
+    return null;
+  }
+}
+
+async function loadGlobalLeaderboard() {
+  const el = document.getElementById("global-leaderboard-list");
+  if (!el) return;
+  const cfg = getSupabaseConfig();
+  if (!cfg) {
+    el.textContent = "Sign up with an email account to join the live Global Leaderboard!";
+    return;
+  }
+  try {
+    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/rest/v1/rpc/get_kratius_leaderboard`, {
+      method: "POST",
+      headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
+      body: "{}"
+    });
+    if (!res.ok) throw new Error("RPC error");
+    const rows = await res.json();
+    if (!rows || !rows.length) {
+      el.textContent = "🏆 Be the #1 pioneer on the Global Leaderboard! Sign up with an email & solve Class #001 to claim the top spot!";
+      return;
+    }
+    el.textContent = rows
+      .map((r, i) => {
+        const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `#${i + 1}`;
+        return `${medal} ${r.avatar || "🛡"} ${r.username} — ${r.xp} XP • ${r.solved_count || 0}/500 Solved • 🔥 ${r.streak_days || 1}d (${r.career_path || "Cyber"})`;
+      })
+      .join("\n");
+  } catch (_) {
+    el.textContent = "Could not load live rankings right now—tap Refresh Live Ranks to retry!";
+  }
+}
+
+onEl("refresh-leaderboard-btn", "click", loadGlobalLeaderboard);
+onEl("tab-btn-arena", "click", loadGlobalLeaderboard);
+onEl("enable-notifs-btn", "click", () => {
+  setTimeout(() => {
+    const p = loadVibePrefs();
+    if (p.notifsEnabled) subscribeClosedAppWebPush(p);
+  }, 600);
+});
+onEl("save-vibe-btn", "click", () => {
+  setTimeout(() => {
+    const p = loadVibePrefs();
+    if (p.notifsEnabled) subscribeClosedAppWebPush(p);
+  }, 600);
+});
+onEl("test-notif-btn", "click", async () => {
+  const p = loadVibePrefs();
+  if (p.notifsEnabled) {
+    await subscribeClosedAppWebPush(p);
+    await triggerCloudTestPush();
+  }
+});
+
 attachAntiPasteToCommandInputs();
 boot();
 checkSalahPrayerReminders();
+loadGlobalLeaderboard();

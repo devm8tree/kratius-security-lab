@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -252,6 +252,14 @@
               <div id="hall-of-fame-list" class="code-view">Complete any CTF Exam to record your official timed rank!</div>
               <button id="share-progress-btn" type="button" class="neon-btn secondary">📣 Share My Academy Progress</button>
             </div>
+          </div>
+
+          <div class="sim-box" style="margin-top:0.8rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.55rem;">
+              <h4 style="margin:0;">🌍 Global Academy Leaderboard (Live Top 25)</h4>
+              <button id="refresh-leaderboard-btn" type="button" class="mini-chip">🔄 Refresh Live Ranks</button>
+            </div>
+            <div id="global-leaderboard-list" class="code-view" style="margin-bottom:0;">Loading live global rankings from Kratius Cloud...</div>
           </div>
         </div>
 
@@ -797,7 +805,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="curriculum.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
