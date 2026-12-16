@@ -257,13 +257,60 @@ function getSupabaseConfig() {
   return DEFAULT_SUPABASE_CONFIG;
 }
 
-function getDeviceLabel() {
+function detectClientDeviceInfo() {
   const ua = navigator.userAgent || "";
-  if (/iPhone|iPad|iPod/i.test(ua)) return "iPhone / iPad";
-  if (/Android/i.test(ua)) return "Android Phone";
-  if (/Windows/i.test(ua)) return "Windows Desktop";
-  if (/Mac/i.test(ua)) return "macOS";
-  return "Linux / Web";
+  const isIpad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  const isIphone = /iPhone|iPod/i.test(ua);
+  const isAndroid = /Android/i.test(ua);
+  const isWin = /Windows/i.test(ua);
+  const isMac = /Macintosh|Mac OS X/i.test(ua) && !isIpad;
+  const isLinux = /Linux/i.test(ua) && !isAndroid;
+
+  const browser = /Edg\//i.test(ua)
+    ? "Edge"
+    : /OPR\//i.test(ua)
+    ? "Opera"
+    : /Firefox\//i.test(ua)
+    ? "Firefox"
+    : /Chrome\//i.test(ua) || /CriOS\//i.test(ua)
+    ? "Chrome"
+    : /Safari\//i.test(ua)
+    ? "Safari"
+    : "Web Browser";
+
+  let deviceTitle = "💻 Desktop Device";
+  let osLabel = "Web OS";
+  if (isIphone) {
+    deviceTitle = "📱 iPhone";
+    osLabel = "iOS";
+  } else if (isIpad) {
+    deviceTitle = "📱 iPad";
+    osLabel = "iPadOS";
+  } else if (isAndroid) {
+    const ver = (ua.match(/Android\s([\d.]+)/i) || [])[1];
+    deviceTitle = /Mobile/i.test(ua) ? "📱 Android Phone" : "📱 Android Tablet";
+    osLabel = ver ? `Android ${ver}` : "Android";
+  } else if (isWin) {
+    deviceTitle = "💻 Windows PC";
+    osLabel = "Windows";
+  } else if (isMac) {
+    deviceTitle = "💻 MacBook / macOS";
+    osLabel = "macOS";
+  } else if (isLinux) {
+    deviceTitle = "🐧 Linux Desktop";
+    osLabel = "Linux";
+  }
+
+  const cores = navigator.hardwareConcurrency || 4;
+  const mem = navigator.deviceMemory ? `${navigator.deviceMemory}GB RAM` : `${window.screen.width}×${window.screen.height}`;
+  return {
+    title: `${deviceTitle} • ${browser}`,
+    specs: `${osLabel} • ${cores} Cores • ${mem}`
+  };
+}
+
+function getDeviceLabel() {
+  return detectClientDeviceInfo().title;
 }
 
 function reportAdminEvent(event, extra = {}) {
@@ -468,17 +515,15 @@ async function apiGetState() {
   const sdb = loadStaticDb();
   saveStaticDb(sdb);
   const logged = isLoggedIn();
-  const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  const devInfo = detectClientDeviceInfo();
   serverState = {
     ...sdb,
     isGuest: !logged,
     activeNum: logged ? (sdb.activeNum || 1) : 1,
     unlockedMax: logged ? (sdb.unlockAll ? 500 : sdb.unlockedMax) : 1,
     laptop: {
-      hostname: isMobile ? "Mobile Lab Device" : "Cloud Browser Session",
-      platform: navigator.platform || "Web Device",
-      cpus: navigator.hardwareConcurrency || 4,
-      freeMemGB: "Live"
+      hostname: devInfo.title,
+      customSpecs: devInfo.specs
     }
   };
   return serverState;
@@ -659,8 +704,12 @@ function renderHandsOnToolPane() {
 function renderLaptopWidget() {
   const lap = serverState.laptop;
   if (lap) {
-    document.getElementById("laptop-host").textContent = `Laptop: ${lap.hostname}`;
-    document.getElementById("laptop-specs").textContent = `${lap.platform} • ${lap.cpus} Cores • ${lap.freeMemGB}GB Free`;
+    document.getElementById("laptop-host").textContent = lap.customSpecs
+      ? lap.hostname
+      : `💻 ${lap.hostname}`;
+    document.getElementById("laptop-specs").textContent = lap.customSpecs
+      ? lap.customSpecs
+      : `${lap.platform} • ${lap.cpus} Cores • ${lap.freeMemGB}GB Free`;
   }
   const sig = serverState.lastLaptopSignal;
   if (sig) {
