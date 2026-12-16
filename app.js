@@ -1766,7 +1766,7 @@ async function moveHumanCursorTo(el) {
   try {
     el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
   } catch (_) {}
-  await wait(420);
+  await wait(550);
   document.querySelectorAll(".demo-focus-ring").forEach((n) => n.classList.remove("demo-focus-ring"));
   el.classList.add("demo-focus-ring");
   const cursor = document.getElementById("virtual-cursor");
@@ -1774,7 +1774,7 @@ async function moveHumanCursorTo(el) {
   cursor.classList.add("visible");
   cursor.style.left = `${Math.max(20, Math.min(window.innerWidth - 36, Math.round(rect.left + Math.min(rect.width * 0.45, 110))))}px`;
   cursor.style.top = `${Math.max(20, Math.min(window.innerHeight - 36, Math.round(rect.top + rect.height * 0.52)))}px`;
-  await wait(950);
+  await wait(1550);
 }
 
 async function humanClick(el) {
@@ -1784,12 +1784,12 @@ async function humanClick(el) {
   ripple.classList.remove("click-pop");
   void ripple.offsetWidth;
   ripple.classList.add("click-pop");
-  await wait(220);
+  await wait(420);
   el.click();
-  await wait(320);
+  await wait(900);
 }
 
-async function humanTypeInto(inputEl, text, delay = 85) {
+async function humanTypeInto(inputEl, text, delay = 105) {
   if (!inputEl) return;
   await moveHumanCursorTo(inputEl);
   inputEl.focus();
@@ -1799,7 +1799,7 @@ async function humanTypeInto(inputEl, text, delay = 85) {
     inputEl.dispatchEvent(new Event("input", { bubbles: true }));
     await wait(delay);
   }
-  await wait(240);
+  await wait(650);
 }
 
 async function runHumanGuidedAssist(isClassOneFullDemo = false) {
@@ -1819,25 +1819,34 @@ async function runHumanGuidedAssist(isClassOneFullDemo = false) {
 
     if (isClassOneFullDemo && m.num === 1) {
       await playNeuralClip("demo_1", NEURAL_CLIP_TEXT.demo_1, true);
+      await wait(650);
 
       await playNeuralClip("demo_2", NEURAL_CLIP_TEXT.demo_2, true);
+      await wait(550);
       await humanClick(document.getElementById("demo-step1-target"));
+      await wait(750);
       await humanClick(document.getElementById("hh-decode"));
+      await wait(700);
 
       await playNeuralClip("demo_3", NEURAL_CLIP_TEXT.demo_3, true);
+      await wait(550);
       await humanClick(document.getElementById("hh-right-ans"));
+      await wait(750);
 
       await playNeuralClip("demo_4", NEURAL_CLIP_TEXT.demo_4, true);
+      await wait(550);
       await humanClick(document.getElementById("tab-btn-terminal"));
       const cmdStr = `curl -I ${window.location.origin}/api/challenge/1`;
-      await humanTypeInto(document.getElementById("term-input"), cmdStr, 65);
+      await humanTypeInto(document.getElementById("term-input"), cmdStr, 105);
       document.getElementById("term-input").value = "";
       writeTerm(`kali@wsl:~$ ${cmdStr}`);
       const liveFlag = await submitKaliCommand(cmdStr);
+      await wait(850);
 
       if (liveFlag) {
         await playNeuralClip("demo_5", NEURAL_CLIP_TEXT.demo_5, true);
-        await humanTypeInto(document.getElementById("flag-input"), liveFlag, 75);
+        await wait(550);
+        await humanTypeInto(document.getElementById("flag-input"), liveFlag, 105);
         await humanClick(document.getElementById("verify-flag-btn"));
       }
     } else {
