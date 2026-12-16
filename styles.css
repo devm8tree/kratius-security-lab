@@ -1943,3 +1943,10 @@ body.season-independence .season-banner {
   font-size: 0.68rem;
   padding: 0.28rem 0.35rem;
 }
+
+/* BRIGHT PULSING HIGHLIGHT RING DURING AUTO-DEMO AUTOMATION */
+.demo-focus-ring {
+  outline: 2.5px solid #38bdf8 !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28), 0 0 22px rgba(232, 121, 249, 0.55) !important;
+  transition: box-shadow 0.2s ease;
+}

@@ -1745,24 +1745,36 @@ document.getElementById("burp-send-btn").addEventListener("click", async () => {
 /* EXPLAIN CLASS BUTTON (Plays crisp Ava Neural HD briefing for this class's mechanic!) */
 document.getElementById("speak-guide-btn").addEventListener("click", () => {
   const m = getMission();
+  const audioMap = {
+    "phishing-spotter": "mech_header-detective",
+    "packet-inspector": "mech_header-hunt",
+    "firewall-builder": "mech_rbac-matrix"
+  };
+  const clipKey = audioMap[m.mechanic] || `mech_${m.mechanic}`;
   playNeuralClip(
-    `mech_${m.mechanic}`,
+    clipKey,
     `Class #${m.code} (${MECHANIC_LABELS[m.mechanic]}): Solve the Tab 1 puzzle first, then switch to Tab 2 for ${m.challengeMode}!`,
     true
   );
 });
 
-/* HUMAN-LIKE CURSOR WALKTHROUGH */
+/* HUMAN-LIKE CURSOR WALKTHROUGH (Auto-scrolls target into center view + glowing highlight ring!) */
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
 async function moveHumanCursorTo(el) {
   if (!el) return;
+  try {
+    el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  } catch (_) {}
+  await wait(420);
+  document.querySelectorAll(".demo-focus-ring").forEach((n) => n.classList.remove("demo-focus-ring"));
+  el.classList.add("demo-focus-ring");
   const cursor = document.getElementById("virtual-cursor");
   const rect = el.getBoundingClientRect();
   cursor.classList.add("visible");
-  cursor.style.left = `${Math.max(20, Math.round(rect.left + Math.min(rect.width * 0.45, 110)))}px`;
-  cursor.style.top = `${Math.max(20, Math.round(rect.top + rect.height * 0.52))}px`;
-  await wait(1150);
+  cursor.style.left = `${Math.max(20, Math.min(window.innerWidth - 36, Math.round(rect.left + Math.min(rect.width * 0.45, 110))))}px`;
+  cursor.style.top = `${Math.max(20, Math.min(window.innerHeight - 36, Math.round(rect.top + rect.height * 0.52)))}px`;
+  await wait(950);
 }
 
 async function humanClick(el) {
@@ -1839,6 +1851,7 @@ async function runHumanGuidedAssist(isClassOneFullDemo = false) {
     }
   } finally {
     cursor.classList.remove("visible");
+    document.querySelectorAll(".demo-focus-ring").forEach((n) => n.classList.remove("demo-focus-ring"));
     demoRunning = false;
     document.getElementById("subtitle-bar").classList.remove("active-demo");
   }
@@ -2505,13 +2518,61 @@ const FLASH_DRILLS = [
     q: "What causes an Insecure Direct Object Reference (IDOR) bug?",
     opts: ["Fetching a database record by user-supplied ID without checking that the logged-in session owns that record", "Using dark mode CSS", "Enabling HSTS"],
     ans: 0
+  },
+  {
+    q: "Why should a JWT server reject tokens with header { \"alg\": \"none\" }?",
+    opts: ["Because 'alg: none' disables signature checks, letting anyone forge admin claims", "Because JSON cannot hold strings", "Because HTTPS forbids JWTs"],
+    ans: 0
+  },
+  {
+    q: "What is the main danger of exposing Postgres port 5432 to 0.0.0.0/0?",
+    opts: ["Automated bots on the public internet can probe and brute-force your database directly", "It slows down CSS animations", "It blocks HTTPS port 443"],
+    ans: 0
+  },
+  {
+    q: "In a phishing email, why is a mismatched 'Reply-To' lookalike domain a critical red flag?",
+    opts: ["It tricks victims into sending replies or credentials to an attacker-controlled domain", "It means the email is encrypted", "It speeds up mail delivery"],
+    ans: 0
+  },
+  {
+    q: "Why does 'ss -tulnp' help defenders auditing a Linux server?",
+    opts: ["It lists all active listening TCP/UDP ports and the processes bound to them so unexpected open ports are spotted", "It deletes old log files", "It encrypts SSH keys"],
+    ans: 0
+  },
+  {
+    q: "What does the 'X-Content-Type-Options: nosniff' header prevent?",
+    opts: ["Stops browsers from guessing/executing uploaded text or image files as scripts or HTML", "Blocks all CSS stylesheets", "Compresses cookies"],
+    ans: 0
+  },
+  {
+    q: "Why is 'Access-Control-Allow-Origin: *' unsafe when paired with user cookies/credentials?",
+    opts: ["Browsers forbid wildcard + credentials, and reflecting arbitrary origins lets malicious sites read private user data", "It disables TLS 1.3", "It deletes localStorage"],
+    ans: 0
+  },
+  {
+    q: "In OAuth2 for mobile/SPA apps, what does PKCE protect against?",
+    opts: ["Prevents an attacker who intercepts an authorization code from redeeming it without the original code_verifier", "Replaces HTTPS with HTTP", "Hides HTML comments"],
+    ans: 0
+  },
+  {
+    q: "Why must passwords be stored with Argon2id or PBKDF2 + unique random salts instead of plain SHA-256?",
+    opts: ["Slow salted key-derivation functions stop rainbow-table lookups and slow down offline GPU cracking", "SHA-256 cannot hash letters", "Salts make passwords shorter"],
+    ans: 0
   }
 ];
+let drillOrder = [];
 let drillIndex = 0;
 
+function getNextUniqueDrill() {
+  if (!drillOrder.length || drillIndex >= drillOrder.length) {
+    drillOrder = FLASH_DRILLS.map((_, i) => i).sort(() => Math.random() - 0.5);
+    drillIndex = 0;
+  }
+  return FLASH_DRILLS[drillOrder[drillIndex++]];
+}
+
 onEl("open-drill-btn", "click", () => {
-  const item = FLASH_DRILLS[drillIndex % FLASH_DRILLS.length];
-  drillIndex++;
+  const item = getNextUniqueDrill();
   document.getElementById("drill-question").textContent = item.q;
   const fb = document.getElementById("drill-feedback");
   fb.style.display = "none";
@@ -3045,7 +3106,7 @@ const OS_GUIDES = {
 3. Optional local targets: docker compose up -d`,
   mobile: `iPhone / iPad / Android Phone Mode:
 • Zero external installation needed!
-• All 300 classes, the Linux Terminal simulator, Burp Repeater editor, Cyber Toolkit, and CTF Exams run 100% inside your mobile browser.
+• All 500 classes, the Linux Terminal simulator, Burp Repeater editor, Cyber Toolkit, and CTF Exams run 100% inside your mobile browser.
 • Tap Share -> 'Add to Home Screen' to install Kratius Lab as a full-screen offline-ready app!`
 };
 
@@ -3066,7 +3127,7 @@ function renderRoadmapGrid() {
   if (!grid) return;
   const solvedMap = serverState.solved || {};
   const cards = [];
-  for (let t = 1; t <= 15; t++) {
+  for (let t = 1; t <= 25; t++) {
     const startNum = (t - 1) * 20 + 1;
     const firstM = getMissionByNum(startNum);
     let doneInTrack = 0;
@@ -3271,7 +3332,8 @@ document.querySelectorAll(".start-arena-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     stopArenaClock();
     const tier = btn.dataset.tier;
-    arenaState = { tier, questions: ARENA_BANK[tier], idx: 0, score: 0, seconds: 150 };
+    const pool = [...(ARENA_BANK[tier] || [])].sort(() => Math.random() - 0.5).slice(0, 5);
+    arenaState = { tier, questions: pool, idx: 0, score: 0, seconds: 150 };
     document.getElementById("arena-lobby").style.display = "none";
     document.getElementById("arena-result").style.display = "none";
     document.getElementById("arena-active").style.display = "block";
@@ -3583,136 +3645,145 @@ function drawLessonVideoFrame(t) {
   ctx.fillText(`CLASS #${m.code} • ${(m.level || "Beginner").toUpperCase()}`, W - 20, 28);
   ctx.textAlign = "left";
 
-  // SCENE 1: THE BIG IDEA (Animated Client -> Packet -> Server Diagram)
+  // SCENE 1: THE BIG IDEA (Animated Client -> Packet -> Server Diagram + Plain-English Explanation!)
   if (sceneIdx === 0) {
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 20px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "bold 19px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(m.shortTitle, W / 2, 74);
+    ctx.fillText(m.shortTitle, W / 2, 62);
 
     // Left Node
-    drawRoundedBox(ctx, 52, 130, 155, 115, 14, "#0f172a", "#22d3ee");
-    ctx.fillStyle = "#22d3ee";
+    drawRoundedBox(ctx, 48, 86, 158, 96, 14, "#0f172a", "#38bdf8");
+    ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(guide.nodeA, 129, 178);
+    ctx.fillText(guide.nodeA, 127, 128);
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "12px Consolas, monospace";
-    ctx.fillText("Step 1 Concept", 129, 204);
+    ctx.font = "11px Consolas, monospace";
+    ctx.fillText("1. Starting Point", 127, 152);
 
     // Right Node
-    drawRoundedBox(ctx, 433, 130, 155, 115, 14, "#0f172a", "#10b981");
+    drawRoundedBox(ctx, 434, 86, 158, 96, 14, "#0f172a", "#10b981");
     ctx.fillStyle = "#34d399";
     ctx.font = "bold 14px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(guide.nodeB, 510, 178);
+    ctx.fillText(guide.nodeB, 513, 128);
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "12px Consolas, monospace";
-    ctx.fillText("Protected Goal", 510, 204);
+    ctx.font = "11px Consolas, monospace";
+    ctx.fillText("2. Security Goal", 513, 152);
 
     // Connection line
-    ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+    ctx.strokeStyle = "rgba(168, 85, 247, 0.55)";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(207, 188);
-    ctx.lineTo(433, 188);
+    ctx.moveTo(206, 134);
+    ctx.lineTo(434, 134);
     ctx.stroke();
 
     // Moving Packet Pill
-    const px = 225 + ((localP * 1.4) % 1) * 185;
-    drawRoundedBox(ctx, px - 68, 166, 136, 44, 10, "#1e293b", "#fbbf24");
+    const px = 228 + ((localP * 1.4) % 1) * 184;
+    drawRoundedBox(ctx, px - 72, 114, 144, 40, 10, "#1e1248", "#fbbf24");
     ctx.fillStyle = "#fde68a";
     ctx.font = "bold 12px Consolas, monospace";
-    ctx.fillText(guide.packet, px, 193);
+    ctx.fillText(guide.packet, px, 139);
 
-    // Bottom badge
-    ctx.fillStyle = "#cbd5e1";
+    // Plain-English Explanation Card inside Video!
+    drawRoundedBox(ctx, 48, 206, 544, 122, 12, "rgba(16, 11, 38, 0.94)", "rgba(168, 85, 247, 0.5)");
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("💡 SIMPLE EXPLANATION (IN PLAIN ENGLISH):", 68, 232);
+    ctx.fillStyle = "#f8fafc";
     ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText(`Mechanic: ${MECHANIC_LABELS[m.mechanic]}`, W / 2, 305);
+    const words = guide.learn.split(" ");
+    let line1 = "", line2 = "", line3 = "";
+    words.forEach((w) => {
+      if ((line1 + " " + w).trim().length <= 66) line1 = (line1 + " " + w).trim();
+      else if ((line2 + " " + w).trim().length <= 66) line2 = (line2 + " " + w).trim();
+      else line3 = (line3 + " " + w).trim();
+    });
+    ctx.fillText(line1, 68, 260);
+    if (line2) ctx.fillText(line2, 68, 282);
+    if (line3) ctx.fillText(line3, 68, 304);
   }
 
-  // SCENE 2: TAB 1 PUZZLE GUIDE
+  // SCENE 2: TAB 1 PUZZLE GUIDE (Specific Step-By-Step Instructions for THIS Class!)
   if (sceneIdx === 1) {
-    ctx.fillStyle = "#22d3ee";
-    ctx.font = "bold 19px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 18px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("STEP 1: SOLVE THE TAB 1 PUZZLE", W / 2, 68);
+    ctx.fillText(`STEP 1: HOW TO SOLVE TAB 1 (${MECHANIC_LABELS[m.mechanic]})`, W / 2, 62);
 
-    // Panel 1 & Panel 2 mockups
-    drawRoundedBox(ctx, 50, 96, 255, 195, 12, "#0f172a", localP < 0.5 ? "#22d3ee" : "rgba(148,163,184,0.35)");
-    drawRoundedBox(ctx, 335, 96, 255, 195, 12, "#0f172a", localP >= 0.5 ? "#10b981" : "rgba(148,163,184,0.35)");
-
+    drawRoundedBox(ctx, 44, 86, 552, 232, 12, "#0f172a", "#38bdf8");
     ctx.textAlign = "left";
-    ctx.fillStyle = "#67e8f9";
+    ctx.fillStyle = "#fde68a";
     ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("1. INSPECT & CHOOSE", 68, 126);
-    drawRoundedBox(ctx, 68, 144, 218, 34, 8, "#1e293b", "rgba(148,163,184,0.3)");
-    drawRoundedBox(ctx, 68, 188, 218, 34, 8, localP > 0.25 ? "rgba(34,211,238,0.2)" : "#1e293b", localP > 0.25 ? "#22d3ee" : "rgba(148,163,184,0.3)");
-    drawRoundedBox(ctx, 68, 232, 218, 34, 8, "#1e293b", "rgba(148,163,184,0.3)");
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "12px Consolas, monospace";
-    ctx.fillText("• Review clues carefully", 80, 165);
-    ctx.fillText("• Pick the right option", 80, 209);
-    ctx.fillText("• No guessing needed!", 80, 253);
+    ctx.fillText("WHAT TO DO IN TAB 1 (1. PUZZLE):", 66, 116);
 
+    const stepWords = guide.step1.split(" ");
+    let s1 = "", s2 = "", s3 = "";
+    stepWords.forEach((w) => {
+      if ((s1 + " " + w).trim().length <= 68) s1 = (s1 + " " + w).trim();
+      else if ((s2 + " " + w).trim().length <= 68) s2 = (s2 + " " + w).trim();
+      else s3 = (s3 + " " + w).trim();
+    });
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("① " + s1, 66, 148);
+    if (s2) ctx.fillText("    " + s2, 66, 172);
+    if (s3) ctx.fillText("    " + s3, 66, 196);
+
+    drawRoundedBox(ctx, 66, 222, 508, 74, 10, "rgba(16, 185, 129, 0.14)", "#10b981");
     ctx.fillStyle = "#34d399";
     ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillText("2. THINKING CHECK", 353, 126);
-    drawRoundedBox(ctx, 353, 144, 218, 72, 8, "#020617", "rgba(56,189,248,0.35)");
-    ctx.fillStyle = "#a5f3fc";
-    ctx.font = "12px Consolas, monospace";
-    ctx.fillText("Why does this defense", 365, 174);
-    ctx.fillText("protect real apps?", 365, 194);
-    drawRoundedBox(ctx, 353, 230, 218, 36, 8, localP > 0.65 ? "#10b981" : "#1e293b", "#10b981");
-    ctx.fillStyle = localP > 0.65 ? "#020617" : "#e2e8f0";
-    ctx.font = "bold 13px 'Segoe UI', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(localP > 0.65 ? "✓ STEP 1 COMPLETE!" : "Verify Reasoning", 462, 253);
-
-    // Animated pointer dot
-    const cx = localP < 0.5 ? 175 : 462;
-    const cy = localP < 0.5 ? 205 : 248;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 10 + Math.sin(localP * Math.PI * 6) * 3, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(34, 211, 238, 0.35)";
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-    ctx.fillStyle = "#22d3ee";
-    ctx.fill();
+    ctx.fillText("② WHY THIS MATTERS IN REAL LIFE:", 84, 248);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+    const whyShort = guide.why.length > 76 ? guide.why.slice(0, 74) + "..." : guide.why;
+    ctx.fillText(whyShort, 84, 274);
   }
 
-  // SCENE 3: TAB 2 HANDS-ON TOOL (KALI CLI OR BURP REPEATER)
+  // SCENE 3: TAB 2 HANDS-ON TOOL (Exact Command / Packet Pattern Explained!)
   if (sceneIdx === 2) {
     const isBurp = m.toolKind === "burp";
+    const modeIdx = (m.num - 1) % 6;
     ctx.fillStyle = "#fbbf24";
-    ctx.font = "bold 19px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "bold 18px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`STEP 2: OPEN TAB 2 (${isBurp ? "BURP REPEATER" : "KALI TERMINAL"})`, W / 2, 68);
+    ctx.fillText(`STEP 2: TAB 2 (${m.challengeMode.toUpperCase()})`, W / 2, 62);
 
-    drawRoundedBox(ctx, 56, 94, 528, 206, 12, "#020617", isBurp ? "#f59e0b" : "#22d3ee");
-    // Window dots
+    drawRoundedBox(ctx, 48, 86, 544, 232, 12, "#060412", isBurp ? "#f59e0b" : "#38bdf8");
     ["#ef4444", "#f59e0b", "#10b981"].forEach((col, i) => {
-      ctx.beginPath(); ctx.arc(80 + i * 18, 114, 5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+      ctx.beginPath(); ctx.arc(72 + i * 18, 106, 5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
     });
     ctx.textAlign = "left";
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = "#a5b4fc";
     ctx.font = "12px Consolas, monospace";
-    ctx.fillText(isBurp ? "Burp Suite Repeater — Edit Raw HTTP Packet" : "kali@kratius-academy:~$ Type By Hand (No Copy/Paste)", 142, 118);
+    ctx.fillText(isBurp ? "Burp Suite Repeater — Edit Raw HTTP Request By Hand" : "Kali Terminal — Type Command By Hand (No Paste)", 134, 110);
 
-    const typedText = isBurp
-      ? "POST /api/challenge/" + m.num + " HTTP/1.1"
-      : "kali@lab:~$ <type the class command by hand>";
-    const shownLen = Math.floor(Math.min(1, localP * 1.6) * typedText.length);
-    ctx.fillStyle = "#67e8f9";
-    ctx.font = "14px Consolas, monospace";
-    ctx.fillText(typedText.slice(0, shownLen) + (Math.floor(t * 4) % 2 === 0 ? "_" : ""), 80, 165);
+    const exactPatterns = [
+      { cmd: `curl -I .../api/challenge/${m.num}`, tip: "'-I' fetches ONLY HTTP headers so you can read X-Kratius-Flag!" },
+      { cmd: `POST /api/challenge/${m.num} + Content-Type: application/json`, tip: "Change GET → POST, add JSON header & body {\"verify\":true}, click Send!" },
+      { cmd: `grep "VERIFY_${m.code}" audit_${m.code}.log`, tip: "'grep' searches the log file for your decoded VERIFY tag!" },
+      { cmd: `X-Audit-Class: ${m.code}`, tip: "Add this custom header line right below Host in Burp, then click Send!" },
+      { cmd: `chmod 600 id_rsa_${m.code}.key`, tip: "'600' locks the key so ONLY the owner can read/write (-rw-------)!" },
+      { cmd: `ss -tulnp`, tip: "'ss -tulnp' lists all open TCP/UDP ports & listening server processes!" }
+    ];
+    const pat = exactPatterns[modeIdx];
+    const shownLen = Math.floor(Math.min(1, localP * 1.55) * pat.cmd.length);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 14px Consolas, monospace";
+    ctx.fillText((isBurp ? "> " : "kali@lab:~$ ") + pat.cmd.slice(0, shownLen) + (Math.floor(t * 4) % 2 === 0 ? "_" : ""), 72, 154);
 
-    if (localP > 0.55) {
-      drawRoundedBox(ctx, 80, 195, 480, 74, 8, "rgba(16, 185, 129, 0.14)", "#10b981");
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText("💡 " + pat.tip, 72, 190);
+
+    if (localP > 0.5) {
+      drawRoundedBox(ctx, 72, 214, 496, 82, 8, "rgba(16, 185, 129, 0.14)", "#10b981");
       ctx.fillStyle = "#34d399";
       ctx.font = "bold 14px Consolas, monospace";
-      ctx.fillText("HTTP/1.1 200 OK — Verification Passed!", 98, 224);
+      ctx.fillText("HTTP/1.1 200 OK — Hands-On Check Passed!", 90, 244);
       ctx.fillStyle = "#fde68a";
-      ctx.fillText(`X-Kratius-Flag: KSL-${m.code}-••••••••`, 98, 250);
+      ctx.fillText(`X-Kratius-Flag: KSL-${m.code}-••••••••`, 90, 272);
     }
   }
 
@@ -4948,26 +5019,40 @@ function renderCertificateCanvas(certObj) {
       ctx.font = "18px Consolas, monospace";
       ctx.fillText(`Verified XP: ${certObj.xp} XP   |   Certificate ID: ${certObj.certId}`, 600, 594);
 
-      // Bottom Signature & Date Row
+      // Bottom Handwritten Italic Signature (Musa Ahmad) & Date Row
       ctx.textAlign = "left";
       ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
       ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(130, 710); ctx.lineTo(410, 710); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(120, 718); ctx.lineTo(430, 718); ctx.stroke();
+
+      // Authentic flowing cursive/italic signature: Musa Ahmad
+      ctx.save();
+      ctx.translate(132, 694);
+      ctx.rotate(-0.045);
       ctx.fillStyle = "#fde68a";
-      ctx.font = "italic bold 26px Georgia, serif";
-      ctx.fillText("DEVM8", 130, 695);
+      ctx.font = "italic 46px 'Brush Script MT', 'Segoe Script', 'Snell Roundhand', 'Apple Chancery', Georgia, cursive";
+      ctx.fillText("Musa Ahmad", 0, 0);
+      // Realistic fountain-pen underline flourish
+      ctx.strokeStyle = "rgba(253, 230, 138, 0.85)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(8, 10);
+      ctx.bezierCurveTo(95, 2, 175, 16, 255, 4);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "16px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText("Founder & Lead Architect — Kratius Lab", 130, 738);
+      ctx.fillText("Musa Ahmad — Founder & Lead Architect", 120, 744);
 
       ctx.textAlign = "right";
-      ctx.beginPath(); ctx.moveTo(790, 710); ctx.lineTo(1070, 710); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(790, 718); ctx.lineTo(1080, 718); ctx.stroke();
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 22px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(certObj.issuedAt, 1070, 695);
+      ctx.fillText(certObj.issuedAt, 1080, 700);
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "16px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText("Date Issued & Verified", 1070, 738);
+      ctx.fillText("Date Issued & Verified", 1080, 744);
 
       resolve(canvas);
     };
@@ -4980,17 +5065,50 @@ function renderCertificateCanvas(certObj) {
   });
 }
 
-async function downloadCertificatePng(certObj) {
+let activeCertBlobUrl = null;
+let activeCertPreviewObj = null;
+
+async function downloadCertificatePng(certObj, openPreviewToo = true) {
   const canvas = await renderCertificateCanvas(certObj);
-  const url = canvas.toDataURL("image/png");
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `Kratius-Certificate-${certObj.milestone}-Classes.png`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  showInAppNotifToast("📥 Certificate PNG Saved!", `${certObj.title} image downloaded to your device!`);
+  activeCertPreviewObj = certObj;
+  const filename = `Kratius-Certificate-${certObj.milestone}-Classes.png`;
+
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    if (activeCertBlobUrl) URL.revokeObjectURL(activeCertBlobUrl);
+    activeCertBlobUrl = URL.createObjectURL(blob);
+
+    // 1. Trigger direct Blob download (works reliably on desktop & mobile Chrome!)
+    const a = document.createElement("a");
+    a.href = activeCertBlobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    // 2. Also open the Certificate Image Preview modal so mobile/iPhone users can see it & long-press to Save to Photos!
+    if (openPreviewToo) {
+      const imgEl = document.getElementById("cert-rendered-img");
+      const titleEl = document.getElementById("cert-view-title");
+      const dlLink = document.getElementById("cert-direct-dl-link");
+      if (imgEl) imgEl.src = activeCertBlobUrl;
+      if (titleEl) titleEl.textContent = `${certObj.title} (${certObj.studentName})`;
+      if (dlLink) {
+        dlLink.href = activeCertBlobUrl;
+        dlLink.download = filename;
+      }
+      document.getElementById("cert-view-modal")?.classList.add("show");
+    }
+    showInAppNotifToast("📥 Certificate PNG Ready!", `${certObj.title} generated—tap Download PNG or press & hold the image to save!`);
+  }, "image/png");
 }
+
+onEl("close-cert-view-btn", "click", () => {
+  document.getElementById("cert-view-modal")?.classList.remove("show");
+});
+onEl("cert-modal-share-btn", "click", () => {
+  if (activeCertPreviewObj) shareCertificatePng(activeCertPreviewObj);
+});
 
 async function shareCertificatePng(certObj) {
   const canvas = await renderCertificateCanvas(certObj);

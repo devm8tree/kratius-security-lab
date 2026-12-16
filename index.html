@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="kratius-logo.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" href="kratius-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -722,6 +722,29 @@
   <!-- SUBTLE SEASONAL AMBIENT FX LAYER (SNOW / NEW YEAR SPARKLES) -->
   <div id="season-fx-layer" aria-hidden="true"></div>
 
+  <!-- CERTIFICATE HIGH-RES IMAGE PREVIEW & PHONE SAVE MODAL -->
+  <div id="cert-view-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card lesson-guide-card" style="max-width:740px;">
+      <div class="lg-header">
+        <div>
+          <span class="cyber-chip">🎓 Official Kratius PNG Certificate</span>
+          <h3 id="cert-view-title" style="margin-top:0.2rem;">Your Verified Certificate</h3>
+        </div>
+        <button type="button" id="close-cert-view-btn" class="ghost-btn">✕ Close</button>
+      </div>
+      <div style="background:#060412; border:1px solid rgba(251,191,36,0.45); border-radius:12px; padding:0.45rem; margin-bottom:0.75rem; text-align:center;">
+        <img id="cert-rendered-img" alt="Kratius Certificate PNG" style="width:100%; height:auto; border-radius:8px; display:block;" />
+      </div>
+      <p style="font-size:0.76rem; color:var(--muted); margin-bottom:0.65rem; text-align:center;">
+        📱 <strong>Phone Tip:</strong> Tap <strong>Download PNG</strong> below—or press &amp; hold the certificate image above to save directly to your Photos!
+      </p>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <a id="cert-direct-dl-link" href="#" download="Kratius-Certificate.png" class="neon-btn emerald" style="flex:1; text-align:center; text-decoration:none;">📥 Download PNG Image</a>
+        <button type="button" id="cert-modal-share-btn" class="neon-btn" style="flex:1;">📤 Share Image</button>
+      </div>
+    </div>
+  </div>
+
   <!-- COMMUNITY, VOLUNTARY SUPPORT & PARTNER INQUIRY MODAL -->
   <div id="community-modal" class="celebration-modal" aria-live="polite">
     <div class="celebration-card lesson-guide-card" style="max-width:580px;">
@@ -989,7 +1012,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <script src="curriculum.js?v=27"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>
