@@ -5069,6 +5069,83 @@ onEl("admin-lifecycle-btn", "click", async () => {
   }
 });
 
+// 21. Community, Support, Partner Inquiry, Certificate Verifier & Social Sharing (X / LinkedIn / WhatsApp)
+onEl("open-community-btn", "click", () => {
+  document.getElementById("community-modal")?.classList.add("show");
+});
+onEl("close-community-btn", "click", () => {
+  document.getElementById("community-modal")?.classList.remove("show");
+});
+
+onEl("partner-inquiry-form", "submit", async (e) => {
+  e.preventDefault();
+  const org = document.getElementById("pi-org")?.value.trim() || "";
+  const email = document.getElementById("pi-email")?.value.trim() || "";
+  const type = document.getElementById("pi-type")?.value || "Partnership";
+  const note = document.getElementById("pi-note")?.value.trim() || "";
+  const fb = document.getElementById("pi-feedback");
+  if (!org || !email) return;
+
+  reportAdminEvent("partner_inquiry", {
+    displayName: org,
+    loginId: email,
+    careerPath: type,
+    classTitle: note || "Requested partnership details"
+  });
+  document.getElementById("partner-inquiry-form").reset();
+  if (fb) {
+    fb.style.display = "block";
+    fb.textContent = `✅ Thank you, ${org}! Your ${type} inquiry has been sent directly to the Kratius Security Lab team—we'll reach out at ${email}!`;
+  }
+  showInAppNotifToast("🤝 Inquiry Sent!", "Thanks for reaching out to Kratius Security Lab!");
+});
+
+document.querySelectorAll(".social-share-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const net = btn.dataset.net;
+    const prof = loadProfile();
+    const solved = getSolvedCount();
+    const url = "https://devm8tree.github.io/kratius-security-lab/";
+    const text = `🛡 Training on Kratius Security Lab — Learn. Practise. Secure. (${solved}/500 hands-on cybersecurity classes verified • ${serverState.xp || 0} XP)! Free interactive labs for beginners to pros:`;
+    if (net === "x") {
+      window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, "_blank", "noopener");
+    } else if (net === "linkedin") {
+      window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`, "_blank", "noopener");
+    } else if (net === "whatsapp") {
+      window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, "_blank", "noopener");
+    }
+  });
+});
+
+onEl("cert-verify-btn", "click", async () => {
+  const id = (document.getElementById("cert-verify-input")?.value || "").trim().toUpperCase();
+  const out = document.getElementById("cert-verify-result");
+  if (!out) return;
+  out.style.display = "block";
+  if (!id) {
+    out.textContent = "Enter a Certificate ID (e.g. KSL-CERT-010-XXXXXX) to verify.";
+    return;
+  }
+  const cfg = getSupabaseConfig();
+  out.textContent = `Verifying ${id}...`;
+  try {
+    const res = await fetch(`${cfg.url.replace(/\/$/, "")}/rest/v1/rpc/verify_kratius_certificate`, {
+      method: "POST",
+      headers: { apikey: cfg.anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ target_cert_id: id })
+    });
+    const rows = await res.json();
+    if (rows && rows[0]) {
+      const c = rows[0];
+      out.textContent = `✅ VERIFIED OFFICIAL CERTIFICATE — ${c.student_name} • ${c.milestone} Classes Verified (${c.rank_title} • ${c.career_path}) • Issued ${c.issued_at || "Verified"}`;
+    } else {
+      out.textContent = `❌ No verified certificate found for "${id}". Make sure the learner is signed in with a cloud account and completed the milestone.`;
+    }
+  } catch (_) {
+    out.textContent = "Could not verify certificate right now—please try again.";
+  }
+});
+
 attachAntiPasteToCommandInputs();
 applySeasonalTheme();
 boot();

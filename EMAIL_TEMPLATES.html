@@ -1,0 +1,43 @@
+<!--
+  KRATIUS SECURITY LAB — BRANDED SUPABASE CONFIRMATION EMAIL TEMPLATE
+  Paste this into Supabase Dashboard -> Authentication -> Email Templates -> Confirm signup
+  Subject: 🛡 Confirm Your Kratius Security Lab Account
+-->
+<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:0;background:#070516;font-family:'Segoe UI',Arial,sans-serif;color:#f8fafc;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#070516;padding:32px 14px;">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#100b26;border:1.5px solid #a855f7;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td align="center" style="padding:28px 24px 20px;background:linear-gradient(135deg,#160d38,#1e1248);border-bottom:1px solid rgba(168,85,247,0.35);">
+              <img src="https://devm8tree.github.io/kratius-security-lab/kratius-logo.jpg" width="76" height="76" alt="Kratius Security Lab" style="border-radius:16px;border:2px solid #fbbf24;display:block;margin:0 auto 12px;" />
+              <div style="font-size:12px;letter-spacing:2.2px;color:#fde68a;font-weight:700;text-transform:uppercase;">Kratius Security Lab</div>
+              <h1 style="margin:6px 0 0;font-size:23px;color:#ffffff;">Welcome to the Academy! 🚀</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.65;color:#e2e8f0;">
+              <p style="margin:0 0 14px;">Welcome aboard! You're one click away from unlocking <strong style="color:#38bdf8;">500 interactive cybersecurity classes</strong>, cloud progress sync, and official PNG certificates every 10 classes.</p>
+              <div style="text-align:center;margin:24px 0;">
+                <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;background:linear-gradient(135deg,#38bdf8,#8b5cf6,#d946ef);color:#ffffff;text-decoration:none;font-weight:700;border-radius:10px;font-size:15px;">✅ Confirm My Email &amp; Start Training →</a>
+              </div>
+              <div style="background:rgba(56,189,248,0.1);border-left:4px solid #38bdf8;border-radius:8px;padding:12px 15px;margin:0 0 18px;font-size:13px;color:#cbd5e1;">
+                <strong>Heads up:</strong> Please confirm within <strong>5 days</strong> to keep your account active and synced across your phone and laptop.
+              </div>
+              <p style="margin:0;font-size:12px;color:#94a3b8;">If you didn't create a Kratius Security Lab account, you can safely ignore this email.</p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:16px 24px;background:#09061a;border-top:1px solid rgba(168,85,247,0.22);font-size:12px;color:#94a3b8;">
+              <strong>Kratius Security Lab</strong> • Founded by DEVM8<br/>
+              Interactive 500-Class Cybersecurity Academy
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

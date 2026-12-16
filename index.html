@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="kratius-logo.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" href="kratius-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=23" />
+  <link rel="stylesheet" href="styles.css?v=24" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -21,7 +21,7 @@
         <img src="kratius-logo.jpg" alt="Kratius Security Lab Logo" class="kratius-brand-logo" />
         <div style="flex:1; min-width:0;">
           <h1>KRATIUS LAB</h1>
-          <span class="tag-live">OPEN CYBER ACADEMY</span>
+          <span class="tag-live">LEARN. PRACTISE. SECURE.</span>
         </div>
         <button id="theme-toggle-btn" class="icon-btn" type="button" title="Switch Dark / Daylight Theme">🌙</button>
       </div>
@@ -100,7 +100,10 @@
 
       <nav id="mission-nav" class="mission-nav"></nav>
 
-      <button id="reset-btn" class="ghost-btn">Reset Current Profile</button>
+      <div style="display:flex; gap:0.35rem; flex-shrink:0;">
+        <button id="open-community-btn" type="button" class="utility-pill" style="border-color:rgba(251,191,36,0.5); color:#fde68a;">💜 Community &amp; Support</button>
+        <button id="reset-btn" class="ghost-btn" style="flex:0 0 auto;">Reset</button>
+      </div>
     </aside>
 
     <!-- CENTER: INTERACTIVE CYBER WORKBENCH -->
@@ -443,6 +446,22 @@
                 <button id="edit-cert-name-btn" type="button" class="neon-btn secondary">✏️ Set Name</button>
               </div>
 
+              <div style="display:flex; gap:0.35rem; margin-top:0.5rem; flex-wrap:wrap; align-items:center;">
+                <span style="font-size:0.71rem; color:var(--muted);">Share milestone:</span>
+                <button type="button" class="mini-chip social-share-btn" data-net="x">𝕏 Post</button>
+                <button type="button" class="mini-chip social-share-btn" data-net="linkedin">in LinkedIn</button>
+                <button type="button" class="mini-chip social-share-btn" data-net="whatsapp">💬 WhatsApp</button>
+              </div>
+
+              <div style="margin-top:0.8rem; padding:0.65rem; border-radius:10px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.28);">
+                <strong style="font-size:0.73rem; color:var(--cyan); display:block; margin-bottom:0.35rem;">🔍 Verify Official Certificate ID</strong>
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                  <input id="cert-verify-input" class="sim-input" type="text" placeholder="Enter e.g. KSL-CERT-010-XXXXXX" style="flex:1; min-width:160px; margin-bottom:0;" />
+                  <button type="button" id="cert-verify-btn" class="neon-btn" style="padding:0.36rem 0.72rem;">Verify</button>
+                </div>
+                <div id="cert-verify-result" class="puzzle-feedback" style="display:none; margin-top:0.45rem;"></div>
+              </div>
+
               <h4 style="margin-top:0.9rem;">🗂 My Saved Certificates Gallery (Stored in Profile)</h4>
               <div id="cert-gallery-grid" class="cert-gallery-grid"></div>
             </div>
@@ -703,6 +722,57 @@
   <!-- SUBTLE SEASONAL AMBIENT FX LAYER (SNOW / NEW YEAR SPARKLES) -->
   <div id="season-fx-layer" aria-hidden="true"></div>
 
+  <!-- COMMUNITY, VOLUNTARY SUPPORT & PARTNER INQUIRY MODAL -->
+  <div id="community-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card lesson-guide-card" style="max-width:580px;">
+      <div class="lg-header">
+        <div style="display:flex; align-items:center; gap:0.6rem;">
+          <img src="kratius-logo.jpg" alt="Kratius" class="kratius-brand-logo mini" />
+          <div>
+            <span class="cyber-chip">Kratius Security Lab • Learn. Practise. Secure.</span>
+            <h3 style="margin-top:0.2rem;">Community, Support &amp; Partnerships</h3>
+          </div>
+        </div>
+        <button type="button" id="close-community-btn" class="ghost-btn">✕ Close</button>
+      </div>
+
+      <div class="lg-notes-grid" style="margin-bottom:0.8rem;">
+        <div class="lg-note-card">
+          <h4>💬 Join Telegram Community</h4>
+          <p style="margin-bottom:0.55rem;">Meet fellow learners, discuss weekly cyber challenges, share tips, and get new lab announcements!</p>
+          <a href="https://t.me/+4AzGB11PhLVlNzlk" target="_blank" rel="noopener noreferrer" class="neon-btn" style="display:inline-block; text-decoration:none; width:100%; text-align:center;">✈️ Join Kratius Telegram →</a>
+        </div>
+        <div class="lg-note-card" style="border-color:rgba(251,191,36,0.45);">
+          <h4>☕ Support Kratius (Optional)</h4>
+          <p style="margin-bottom:0.55rem;">All 500 classes are 100% free forever. Voluntary contributions help fund hosting, labs &amp; new tools!</p>
+          <a href="https://buymeacoffee.com/muskafahmad" target="_blank" rel="noopener noreferrer" class="neon-btn emerald" style="display:inline-block; text-decoration:none; width:100%; text-align:center;">☕ Buy Me a Coffee →</a>
+        </div>
+      </div>
+
+      <div class="lg-steps-box" style="margin-bottom:0;">
+        <h4>🤝 Sponsor a Challenge or Institutional / University Training</h4>
+        <p style="font-size:0.78rem; color:var(--muted); margin-bottom:0.55rem;">
+          Represent a university cyber club, bootcamp, or company? Sponsor a free community CTF challenge or book a guided group training pilot:
+        </p>
+        <form id="partner-inquiry-form">
+          <div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.45rem;">
+            <input id="pi-org" class="sim-input" type="text" placeholder="Organization / University Name" required style="flex:1; min-width:150px; margin-bottom:0;" />
+            <input id="pi-email" class="sim-input" type="email" placeholder="Work or Contact Email" required style="flex:1; min-width:150px; margin-bottom:0;" />
+          </div>
+          <select id="pi-type" class="sim-select" style="margin-bottom:0.45rem;">
+            <option value="Sponsored CTF Challenge">🏆 Sponsor a Free Community CTF Challenge</option>
+            <option value="University / Cyber Club Pilot">🎓 University / Student Cyber Club Training Pilot</option>
+            <option value="Corporate Team Training">🏢 Corporate / IT Team Hands-On Workshop</option>
+            <option value="General Partnership">🤝 General Partnership / Resource Collaboration</option>
+          </select>
+          <input id="pi-note" class="sim-input" type="text" placeholder="Tell us briefly about your group size or goals..." maxlength="180" style="margin-bottom:0.5rem;" />
+          <button type="submit" class="neon-btn" style="width:100%;">📩 Send Partnership Inquiry</button>
+        </form>
+        <div id="pi-feedback" class="puzzle-feedback" style="display:none; margin-top:0.5rem;"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- LIVE ADMIN ANALYTICS DASHBOARD MODAL -->
   <div id="admin-modal" class="celebration-modal" aria-live="polite">
     <div class="celebration-card admin-modal-card">
@@ -919,7 +989,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=23"></script>
-  <script src="app.js?v=23"></script>
+  <script src="curriculum.js?v=24"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
