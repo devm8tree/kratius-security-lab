@@ -687,7 +687,7 @@ function renderHUDHeader() {
 
   const authBtn = document.getElementById("sidebar-auth-btn");
   if (authBtn) {
-    authBtn.textContent = logged ? `✓ @${getActiveSession().loginId}` : `🔐 Sign Up / Log In`;
+    authBtn.textContent = logged ? `✓ @${getActiveSession().loginId}` : `🔐 Sign Up`;
   }
   const mobXp = document.getElementById("mob-xp-mini");
   if (mobXp) {
