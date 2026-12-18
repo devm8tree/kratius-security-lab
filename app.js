@@ -3571,12 +3571,32 @@ const LESSON_NOTES_BY_MECHANIC = {
   }
 };
 
-const LV_DURATION = 36; // 36 seconds (4 relaxed 9-second slides — plus Prev/Next buttons!)
+const LV_DURATION = 36; // 36 seconds (4 relaxed 9-second slides — voice synced to every slide!)
 let lvPlaying = false;
 let lvTime = 0;
 let lvLastTs = 0;
 let lvRafId = null;
 let lvVoiceMuted = false;
+let lvLastSpokenSlide = -1;
+
+function speakLessonSlideAudio(slideIdx) {
+  if (lvVoiceMuted || slideIdx === lvLastSpokenSlide) return;
+  lvLastSpokenSlide = slideIdx;
+  const m = getMission();
+  const audioMap = {
+    "phishing-spotter": "mech_header-detective",
+    "packet-inspector": "mech_header-hunt",
+    "firewall-builder": "mech_rbac-matrix"
+  };
+  const slideClips = [
+    audioMap[m.mechanic] || `mech_${m.mechanic}`,
+    "assist_guide",
+    "demo_4",
+    "demo_5"
+  ];
+  const clipKey = slideClips[slideIdx] || slideClips[0];
+  playNeuralClip(clipKey, `Class #${m.code}: ${m.shortTitle}`, true);
+}
 
 function getLessonGuideData(m) {
   const base = LESSON_NOTES_BY_MECHANIC[m.mechanic] || LESSON_NOTES_BY_MECHANIC["header-hunt"];
@@ -3869,6 +3889,10 @@ function lvTick(ts) {
     return;
   }
   drawLessonVideoFrame(lvTime);
+  const activeSlide = Math.min(3, Math.floor(lvTime / 9));
+  if (activeSlide !== lvLastSpokenSlide) {
+    speakLessonSlideAudio(activeSlide);
+  }
   lvRafId = requestAnimationFrame(lvTick);
 }
 
@@ -3876,20 +3900,12 @@ function playLessonVideo() {
   if (lvTime >= LV_DURATION - 0.1) lvTime = 0;
   lvPlaying = true;
   lvLastTs = 0;
+  lvLastSpokenSlide = -1;
   const big = document.getElementById("lv-big-play");
   if (big) big.classList.add("hidden");
   const playBtn = document.getElementById("lv-play-btn");
   if (playBtn) playBtn.textContent = "⏸ Pause";
-  if (!lvVoiceMuted && lvTime < 1) {
-    const m = getMission();
-    const audioMap = {
-      "phishing-spotter": "mech_header-detective",
-      "packet-inspector": "mech_header-hunt",
-      "firewall-builder": "mech_rbac-matrix"
-    };
-    const clipKey = audioMap[m.mechanic] || `mech_${m.mechanic}`;
-    playNeuralClip(clipKey, `Class #${m.code}: ${m.shortTitle}`, true);
-  }
+  speakLessonSlideAudio(Math.min(3, Math.floor(lvTime / 9)));
   lvRafId = requestAnimationFrame(lvTick);
 }
 
@@ -3969,16 +3985,22 @@ onEl("lv-big-play", "click", (e) => { e.stopPropagation(); playLessonVideo(); })
 onEl("lv-screen-wrap", "click", () => { if (lvPlaying) stopLessonVideo(true); else playLessonVideo(); });
 onEl("lv-play-btn", "click", () => { if (lvPlaying) stopLessonVideo(true); else playLessonVideo(); });
 onEl("lv-prev-btn", "click", () => {
-  stopLessonVideo(false);
+  stopLessonVideo(true);
   const curSlide = Math.min(3, Math.floor(lvTime / 9));
-  lvTime = Math.max(0, curSlide - 1) * 9 + 0.2;
+  const targetSlide = Math.max(0, curSlide - 1);
+  lvTime = targetSlide * 9 + 0.2;
+  lvLastSpokenSlide = -1;
   drawLessonVideoFrame(lvTime);
+  speakLessonSlideAudio(targetSlide);
 });
 onEl("lv-next-btn", "click", () => {
-  stopLessonVideo(false);
+  stopLessonVideo(true);
   const curSlide = Math.min(3, Math.floor(lvTime / 9));
-  lvTime = Math.min(3, curSlide + 1) * 9 + 0.2;
+  const targetSlide = Math.min(3, curSlide + 1);
+  lvTime = targetSlide * 9 + 0.2;
+  lvLastSpokenSlide = -1;
   drawLessonVideoFrame(lvTime);
+  speakLessonSlideAudio(targetSlide);
 });
 onEl("lv-scrubber", "input", (e) => {
   lvTime = Number(e.target.value) / 10;
