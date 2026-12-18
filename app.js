@@ -39,6 +39,7 @@ let serverState = {
 let uiFilter = { tier: "all", track: "all", search: "" };
 let voiceOn = true;
 let activeNeuralAudio = null;
+let neuralAudioToken = 0;
 let demoRunning = false;
 let idleAssistTimer = null;
 let declinedAssistForClass = {};
@@ -55,6 +56,7 @@ const NEURAL_CLIP_TEXT = {
 };
 
 function stopNeuralAudio() {
+  neuralAudioToken++;
   if (activeNeuralAudio) {
     try {
       activeNeuralAudio.pause();
@@ -96,6 +98,7 @@ function playNeuralClip(clipKey, subtitleOverride, forceSpeak = false) {
 
   return new Promise(async (resolve) => {
     stopNeuralAudio();
+    const myToken = neuralAudioToken;
     if (!voiceOn && !forceSpeak) {
       setTimeout(resolve, 1800);
       return;
@@ -106,27 +109,33 @@ function playNeuralClip(clipKey, subtitleOverride, forceSpeak = false) {
     const finish = () => {
       if (settled) return;
       settled = true;
-      if (orb) orb.classList.remove("speaking");
-      activeNeuralAudio = null;
+      if (myToken === neuralAudioToken) {
+        if (orb) orb.classList.remove("speaking");
+        activeNeuralAudio = null;
+      }
       resolve();
     };
 
     try {
       const blobUrl = await getAudioBlobUrl(clipKey);
+      if (myToken !== neuralAudioToken) {
+        finish();
+        return;
+      }
       const audio = new Audio(blobUrl);
       activeNeuralAudio = audio;
       if (orb) orb.classList.add("speaking");
 
-      audio.addEventListener("ended", () => setTimeout(finish, 240), { once: true });
-      audio.addEventListener("error", () => setTimeout(finish, 2200), { once: true });
+      audio.addEventListener("ended", () => setTimeout(finish, 260), { once: true });
+      audio.addEventListener("error", () => setTimeout(finish, 1800), { once: true });
       setTimeout(finish, 35000);
 
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => setTimeout(finish, 2200));
+        playPromise.catch(() => setTimeout(finish, 1800));
       }
     } catch (_) {
-      setTimeout(finish, 2200);
+      setTimeout(finish, 1800);
     }
   });
 }
@@ -852,6 +861,12 @@ function activateStageTab(tabName) {
 }
 
 async function selectMission(num, announce = false) {
+  if (!isLoggedIn() && num > 1) {
+    openAuthModal("signup", "🔐 Class #001 is free for Guests! Create a free account (or Log In) to unlock Class #002–#500.");
+    return;
+  }
+  stopNeuralAudio();
+  if (typeof closeLessonGuideModal === "function") closeLessonGuideModal();
   hideAssistOffer();
   const switchedClass = serverState.activeNum !== num;
   await apiRecordStep(num, getStepFor(num));
@@ -3847,7 +3862,10 @@ function drawLessonVideoFrame(t) {
       ctx.fillText("🎉 +60 XP EARNED!", W / 2, 248);
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillText(`Class #${String(Math.min(500, m.num + 1)).padStart(3, "0")} Unlocked — You're Ready!`, W / 2, 278);
+      const nextMsg = (!isLoggedIn() && m.num === 1)
+        ? "Sign Up Free After Class #001 to Unlock #002–#500!"
+        : `Class #${String(Math.min(500, m.num + 1)).padStart(3, "0")} Unlocked — You're Ready!`;
+      ctx.fillText(nextMsg, W / 2, 278);
     }
   }
 
@@ -3871,9 +3889,20 @@ function drawLessonVideoFrame(t) {
 function lvTick(ts) {
   if (!lvPlaying) return;
   if (!lvLastTs) lvLastTs = ts;
-  const dt = (ts - lvLastTs) / 1000;
+  const dt = Math.min(0.25, (ts - lvLastTs) / 1000);
   lvLastTs = ts;
-  lvTime += dt;
+
+  const curSlide = Math.min(3, Math.floor(lvTime / 9));
+  const slideEnd = (curSlide + 1) * 9 - 0.05;
+  const voiceStillTalking = Boolean(!lvVoiceMuted && activeNeuralAudio && !activeNeuralAudio.paused && !activeNeuralAudio.ended);
+
+  // Never cut off the voice mid-sentence! Wait at the end of the current slide until the voice finishes speaking.
+  if (voiceStillTalking && lvTime + dt >= slideEnd) {
+    lvTime = slideEnd;
+  } else {
+    lvTime += dt;
+  }
+
   if (lvTime >= LV_DURATION) {
     lvTime = LV_DURATION;
     drawLessonVideoFrame(lvTime);
@@ -3884,7 +3913,7 @@ function lvTick(ts) {
     if (big) {
       big.classList.remove("hidden");
       const sm = big.querySelector("small");
-      if (sm) sm.textContent = "Replay 24s Simple Video";
+      if (sm) sm.textContent = "Replay Simple Video";
     }
     return;
   }
