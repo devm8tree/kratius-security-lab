@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="kratius-logo.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" href="kratius-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -1009,38 +1009,39 @@
           <canvas id="lesson-video-canvas" width="640" height="360"></canvas>
           <button type="button" id="lv-big-play" class="lv-big-play" aria-label="Play simple class video">
             <span>▶</span>
-            <small>Watch 24s Simple Video</small>
+            <small>Watch Simple Step-by-Step Guide</small>
           </button>
-          <div class="lv-scene-pill" id="lv-scene-pill">Scene 1 / 4 • The Big Idea</div>
+          <div class="lv-scene-pill" id="lv-scene-pill">Slide 1 / 4 • Simple Explanation</div>
         </div>
 
         <div class="lv-caption-bar" id="lv-caption-bar">
-          Tap Play to watch a quick, plain-English visual walkthrough of how to solve this class!
+          Tap Play—or use ◀ Prev / Next ▶ below to read each step at your own comfortable pace!
         </div>
 
         <div class="lv-controls">
+          <button type="button" id="lv-prev-btn" class="ghost-btn" title="Previous Slide">◀ Prev</button>
           <button type="button" id="lv-play-btn" class="neon-btn" style="padding:0.36rem 0.72rem;">▶ Play</button>
-          <button type="button" id="lv-replay-btn" class="ghost-btn" title="Restart video">↺</button>
-          <input type="range" id="lv-scrubber" class="lv-scrubber" min="0" max="240" value="0" aria-label="Video progress" />
-          <span id="lv-time" class="lv-time">0:00 / 0:24</span>
+          <button type="button" id="lv-next-btn" class="ghost-btn" title="Next Slide">Next ▶</button>
+          <input type="range" id="lv-scrubber" class="lv-scrubber" min="0" max="360" value="0" aria-label="Video progress" />
+          <span id="lv-time" class="lv-time">0:00 / 0:36</span>
           <button type="button" id="lv-mute-btn" class="ghost-btn" title="Toggle Ava Neural Voice">🔊</button>
         </div>
       </div>
 
-      <!-- BITE-SIZED PLAIN-ENGLISH CLASS NOTES -->
+      <!-- BITE-SIZED ZERO-JARGON CLASS NOTES -->
       <div class="lg-notes-grid">
         <div class="lg-note-card">
-          <h4>🎯 What You'll Learn</h4>
+          <h4>💡 Explained Simply (Real-Life Analogy)</h4>
           <p id="lg-note-learn"></p>
         </div>
         <div class="lg-note-card">
-          <h4>🧠 Why It Matters</h4>
+          <h4>🌍 Why This Matters</h4>
           <p id="lg-note-why"></p>
         </div>
       </div>
 
       <div class="lg-steps-box">
-        <h4>🪜 Simple 3-Step Game Plan</h4>
+        <h4>🪜 Exact Step-by-Step: How to Pass This Class</h4>
         <ol id="lg-steps-list" class="lg-steps-list"></ol>
         <div id="lg-keywords" class="lg-keywords"></div>
       </div>
@@ -1086,7 +1087,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=29"></script>
-  <script src="app.js?v=29"></script>
+  <script src="curriculum.js?v=30"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>

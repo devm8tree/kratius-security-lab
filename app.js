@@ -3417,161 +3417,161 @@ async function boot() {
   );
 }
 
-// 15. Simple 24s Class Walkthrough Video Player + Bite-Sized Plain-English Quick Notes
+// 15. Simple 36s Self-Paced Class Video Player + Zero-Jargon Everyday-English Quick Notes
 const LESSON_NOTES_BY_MECHANIC = {
   "header-hunt": {
-    learn: "How browsers and APIs attach hidden metadata inside HTTP response headers, and why Base64 is public formatting rather than encryption.",
-    why: "Security analysts inspect raw HTTP headers every day to spot leaked debug info, missing protections, and API behaviors hidden from the visual page.",
-    step1: "In Tab 1 (Puzzle), inspect the captured packets in Panel 1 to spot the API response carrying the X-Audit header, then decode it and answer the quick reasoning check.",
-    step2: "In Tab 2 (Hands-On Tool), type the verification command by hand to probe the live class endpoint and generate your unique flag.",
-    keywords: ["HTTP Headers", "Status 200 OK", "Base64 ≠ Encryption"],
-    nodeA: "Browser",
-    packet: "X-Audit: Base64",
-    nodeB: "API Server"
+    learn: "Think of a website like an online package: the webpage is what's inside the box, and HTTP Headers are the shipping label on the outside! Base64 just turns text into plain letters for shipping—anyone can decode it, so it is NOT encryption.",
+    why: "Security pros check HTTP headers every day to spot hidden API notes, leaked server details, and missing browser protections.",
+    step1: "In Tab 1 (Puzzle): click each packet on the list until you find the API packet with X-Audit, click 'Decode Base64 Header', and pick why Base64 isn't encryption.",
+    step2: "In Tab 2 (Kali Terminal): type the short 'curl -I ...' command shown on screen by hand and press Enter to reveal your live KSL-... Flag!",
+    keywords: ["HTTP Headers = Shipping Label", "Status 200 = OK", "Base64 ≠ Lock"],
+    nodeA: "Your Browser",
+    packet: "Shipping Label (Headers)",
+    nodeB: "Web Server"
   },
   "method-composer": {
-    learn: "Why login forms and private mutations use HTTP POST with a JSON body instead of putting sensitive data in a GET URL.",
-    why: "Putting tokens or passwords in GET URLs leaks them into browser history, Wi-Fi proxies, and server access logs.",
-    step1: "In Tab 1 (Puzzle), select the right HTTP Method and Content-Type header in Panel 1 and test how the server reacts.",
-    step2: "In Tab 2 (Burp Suite Repeater), edit the raw HTTP request by hand to send a valid POST JSON packet and receive your live flag.",
-    keywords: ["GET vs POST", "Content-Type: JSON", "Burp Repeater"],
-    nodeA: "Client Form",
-    packet: "POST /api (JSON)",
-    nodeB: "App Backend"
+    learn: "Think of HTTP GET like writing your password on the outside of a postcard—everyone can see it in the URL! HTTP POST puts your data inside a sealed envelope (the request body) so it stays out of browser history and logs.",
+    why: "Sending logins or private changes via GET leaks secrets into browser history, Wi-Fi proxies, and server logs.",
+    step1: "In Tab 1 (Puzzle): choose POST as the Method and application/json as Content-Type, then click 'Test Request Logic'.",
+    step2: "In Tab 2 (Burp Repeater): change line 1 from GET to POST, add 'Content-Type: application/json' plus a JSON body like {\"verify\":true}, and click Send!",
+    keywords: ["GET = Postcard", "POST = Sealed Envelope", "JSON Body"],
+    nodeA: "Login Form",
+    packet: "POST Sealed Body",
+    nodeB: "App Server"
   },
   "url-cipher-lab": {
-    learn: "How URL percent-encoding (%XX hex bytes) safely transports special characters across web addresses and logs.",
-    why: "Understanding encoding lets you read web logs accurately and spot obfuscated input before it causes parser confusion.",
-    step1: "In Tab 1 (Puzzle), open the ASCII Hex Lookup Table in Panel 1 and translate the %XX alert tag into plain text.",
-    step2: "In Tab 2 (Kali Terminal), type the grep command by hand to search the class audit log for your decoded tag and reveal the flag.",
-    keywords: ["Percent-Encoding", "ASCII Hex", "Kali grep"],
-    nodeA: "Encoded URL",
-    packet: "%56%45%52...",
-    nodeB: "Log Audit"
+    learn: "Web addresses can't hold spaces or certain symbols, so browsers swap them for '%' codes (like %20 for a space). Decoding %XX just translates those codes back into normal English letters!",
+    why: "Reading encoded text helps defenders spot hidden clues in web logs and catch sneaky inputs.",
+    step1: "In Tab 1 (Puzzle): click 'Open ASCII Hex Lookup Table', match each %XX pair to its letter, type the decoded word, and click Check!",
+    step2: "In Tab 2 (Kali Terminal): type the 'grep' command by hand to search the class log file for your decoded word and get your Flag!",
+    keywords: ["%20 = Space", "ASCII Lookup", "grep = Search Logs"],
+    nodeA: "Encoded Link",
+    packet: "%56%45%52 → VER",
+    nodeB: "Plain Text"
   },
   "header-detective": {
-    learn: "How to spot dangerous debug headers accidentally left enabled in production server responses.",
-    why: "Leaked internal hostnames, stack traces, or environment flags hand attackers a free blueprint of your backend.",
-    step1: "In Tab 1 (Puzzle), review all 4 HTTP response headers and flag the single risky debug header that exposes internal info.",
-    step2: "In Tab 2 (Burp Suite Repeater), add the required audit header to the raw HTTP request by hand and click Send.",
-    keywords: ["Information Leakage", "Debug Headers", "Response Audit"],
+    learn: "Imagine a bank accidentally taping its secret vault map onto the front door! A 'debug header' is a developer test note left turned on by mistake that leaks internal server secrets.",
+    why: "Attackers scan responses for debug headers to learn your internal database hosts and software versions.",
+    step1: "In Tab 1 (Puzzle): read the 4 response headers and click the 1 risky debug header that leaks internal info, then pick how to fix it.",
+    step2: "In Tab 2 (Burp Repeater): add the custom 'X-Audit-Class' header line right under Host and click Send to get your Flag!",
+    keywords: ["No Debug Leaks", "Hide Internal Info", "Burp Header Edit"],
     nodeA: "Web Server",
-    packet: "X-Debug Leak!",
-    nodeB: "Security Audit"
+    packet: "Remove Debug Leak!",
+    nodeB: "Safe Response"
   },
   "kali-perm-audit": {
-    learn: "How Linux file permissions (read/write/execute for Owner, Group, Others) protect private SSH keys and config files.",
-    why: "Overly open permissions like 777 or 644 let other local accounts read or tamper with sensitive credentials.",
-    step1: "In Tab 1 (Puzzle), choose the least-privilege octal mode that restricts a private key strictly to its owner.",
-    step2: "In Tab 2 (Kali Terminal), type the chmod command by hand to lock down the class key file and reveal your flag.",
-    keywords: ["Linux Permissions", "chmod 600", "Least Privilege"],
+    learn: "Think of 'chmod 600' like putting a padlock on your personal diary so ONLY you (the owner) can read and write it—nobody else on the computer can peek inside!",
+    why: "Leaving private SSH keys or password files open (like 777 or 644) lets other accounts on the machine steal them.",
+    step1: "In Tab 1 (Puzzle): inspect the file permissions and choose 'chmod 600' (owner read+write only) to lock down the private key.",
+    step2: "In Tab 2 (Kali Terminal): type 'chmod 600 id_rsa_....key' by hand and press Enter to lock the file and earn your Flag!",
+    keywords: ["600 = Owner Only", "777 = Wide Open Risk", "Linux Lock"],
     nodeA: "Private Key",
-    packet: "chmod 600 (-rw-------)",
+    packet: "chmod 600 🔒",
     nodeB: "Owner Only"
   },
   "rbac-matrix": {
-    learn: "How Role-Based Access Control (RBAC) separates public pages, logged-in user data, and admin-only actions.",
-    why: "Missing role checks on admin routes are one of the highest-impact web vulnerabilities in real-world apps.",
-    step1: "In Tab 1 (Puzzle), assign the correct least-privilege access policy to all 3 routes and run the firewall check.",
-    step2: "In Tab 2 (Kali Terminal), run the socket inspection command by hand to verify listening services and collect your flag.",
-    keywords: ["RBAC", "Least Privilege", "Listening Ports"],
-    nodeA: "User Role",
-    packet: "Policy Matrix Check",
-    nodeB: "Protected Route"
+    learn: "Think of RBAC (Role-Based Access Control) like a hotel: anyone can enter the lobby (Public), only guests can open their own room (User), and only the manager has the master key (Admin)!",
+    why: "Forgetting to lock an Admin page behind an Admin role check lets regular users trigger dangerous system actions.",
+    step1: "In Tab 1 (Puzzle): match each of the 3 routes to the right access level (Public, Authenticated User, or Admin Only) and click Test!",
+    step2: "In Tab 2 (Kali Terminal): type 'ss -tulnp' by hand to inspect open listening ports on the server and reveal your Flag!",
+    keywords: ["Public vs User vs Admin", "Least Privilege", "ss = Open Ports"],
+    nodeA: "Visitor / User",
+    packet: "Check Role Badge",
+    nodeB: "Locked Route"
   },
   "encoding-context": {
-    learn: "How output encoding (turning '<' into '&lt;') stops untrusted user text from running as HTML or JavaScript.",
-    why: "Preventing Cross-Site Scripting (XSS) keeps attackers from hijacking user sessions inside the browser.",
-    step1: "In Tab 1 (Puzzle), test a sample HTML tag in Panel 1 to watch safe escaping in action, then pick the strongest defense.",
-    step2: "In Tab 2 (Hands-On Tool), complete the verification command by hand to confirm your defense and get your live flag.",
-    keywords: ["XSS Defense", "Output Encoding", "textContent"],
-    nodeA: "User Input",
-    packet: "<tag> → &lt;tag&gt;",
-    nodeB: "Safe Browser DOM"
+    learn: "If a website echoes your typed text directly as HTML, hackers can sneak in fake code (XSS). Output encoding turns '<' into harmless plain text so the browser shows words—NEVER runnable code!",
+    why: "Stopping XSS protects users from having their accounts hijacked inside their own web browser.",
+    step1: "In Tab 1 (Puzzle): type a test tag like <h1>Hi</h1> in Panel 1 to watch safe escaping work, then select 'textContent / HTML encoding'.",
+    step2: "In Tab 2 (Hands-On Tool): complete the short command or packet check by hand to collect your live Flag!",
+    keywords: ["XSS = Sneaky Script", "textContent = Safe", "< becomes Text"],
+    nodeA: "Typed Input",
+    packet: "Escape <tag> Safely",
+    nodeB: "Safe Webpage"
   },
   "cookie-architect": {
-    learn: "How HttpOnly, Secure, and SameSite cookie flags protect login sessions from theft and cross-site forgery.",
-    why: "Without these flags, a single script bug or malicious link can steal or abuse an active user session.",
-    step1: "In Tab 1 (Puzzle), enable the protective Set-Cookie flags needed to harden the session badge and verify the policy.",
-    step2: "In Tab 2 (Hands-On Tool), run the verification step by hand to earn your live flag.",
-    keywords: ["HttpOnly", "Secure Flag", "SameSite / CSRF"],
-    nodeA: "Login Cookie",
-    packet: "HttpOnly; Secure",
-    nodeB: "Hardened Session"
+    learn: "A Cookie is like your digital wristband at a concert so the site remembers you're logged in. Adding 'HttpOnly' hides it from scripts, and 'Secure' means it only travels over encrypted HTTPS!",
+    why: "Unprotected login cookies can be stolen in seconds on public Wi-Fi or through a browser script bug.",
+    step1: "In Tab 1 (Puzzle): turn on the protective cookie flags (HttpOnly, Secure, SameSite) so the wristband can't be stolen, then verify!",
+    step2: "In Tab 2 (Hands-On Tool): complete the hands-on verification step by hand to reveal your live Flag!",
+    keywords: ["Cookie = Wristband", "HttpOnly = No JS", "Secure = HTTPS Only"],
+    nodeA: "Login Session",
+    packet: "HttpOnly + Secure",
+    nodeB: "Safe Browser"
   },
   "idor-code-review": {
-    learn: "How to spot Insecure Direct Object Reference (IDOR) bugs where code fetches a record by ID without checking ownership.",
-    why: "IDOR lets one logged-in user view or edit another customer's private invoices just by changing a number in the URL.",
-    step1: "In Tab 1 (Puzzle), inspect the backend controller code and choose the authorization check that enforces record ownership.",
-    step2: "In Tab 2 (Hands-On Tool), complete the hands-on check by hand to capture your live flag.",
-    keywords: ["IDOR / BOLA", "Ownership Check", "Code Review"],
-    nodeA: "GET /order/102",
-    packet: "owner === user.id?",
-    nodeB: "Database Row"
+    learn: "Imagine changing your hotel receipt number from #101 to #102 and the desk hands you someone else's bill without checking your ID! That's IDOR—the server must always verify YOU own that record.",
+    why: "IDOR is one of the most common real-world bug bounty findings because developers forget a single ownership check.",
+    step1: "In Tab 1 (Puzzle): click the buggy code line that fetches a record without checking the logged-in owner, then pick the ownership fix.",
+    step2: "In Tab 2 (Hands-On Tool): complete the Tab 2 verification step by hand to generate your live Flag!",
+    keywords: ["IDOR = Wrong Owner", "Check user.id", "Backend Guard"],
+    nodeA: "Request /order/102",
+    packet: "Does User Own #102?",
+    nodeB: "Protected Record"
   },
   "sql-param-lab": {
-    learn: "Why Prepared Statements ('?') safely separate SQL query structure from user-supplied search input.",
-    why: "String concatenation lets untrusted text break out into raw SQL commands; parameterization eliminates SQL Injection at the root.",
-    step1: "In Tab 1 (Puzzle), compare vulnerable string-building against parameterized queries and lock in the safe query pattern.",
-    step2: "In Tab 2 (Hands-On Tool), type the verification step by hand to generate your live flag.",
-    keywords: ["SQL Injection Defense", "Prepared Statements", "Data vs Code"],
-    nodeA: "Search Input",
-    packet: "WHERE id = ? [data]",
-    nodeB: "SQL Database"
+    learn: "Gluing user text straight into a database command lets attackers rewrite the command (SQL Injection). A Prepared Statement ('?') puts user input in a locked box so the database treats it strictly as plain text!",
+    why: "One unparameterized search box can expose an entire company database—using '?' stops SQL Injection completely.",
+    step1: "In Tab 1 (Puzzle): compare the 3 code options and pick the true Prepared Statement using '?' parameter binding.",
+    step2: "In Tab 2 (Hands-On Tool): type the verification step by hand to collect your live Flag!",
+    keywords: ["'?' = Locked Input Box", "Data ≠ Command", "Stop SQLi"],
+    nodeA: "Search Box",
+    packet: "WHERE email = ? 🔒",
+    nodeB: "Safe Database"
   },
   "jwt-claim-auditor": {
-    learn: "How JSON Web Tokens (Header.Payload.Signature) work and why servers must verify signatures and reject 'alg: none'.",
-    why: "Trusting an unsigned JWT payload lets anyone edit their own role to admin in seconds.",
-    step1: "In Tab 1 (Puzzle), inspect the decoded JWT claims and pick the server-side validation rule that stops forged tokens.",
-    step2: "In Tab 2 (Hands-On Tool), complete the verification step by hand to reveal your live flag.",
-    keywords: ["JWT Anatomy", "Signature Verification", "Reject alg: none"],
-    nodeA: "API Token",
-    packet: "Verify HMAC / RSA",
+    learn: "A JWT (JSON Web Token) is like a stamped VIP passport. If a server accepts 'alg: none' (no stamp/signature!), anyone can edit the text to say 'role: admin' and walk right in!",
+    why: "APIs rely on JWT signatures to prove identity—servers must ALWAYS verify the cryptographic signature.",
+    step1: "In Tab 1 (Puzzle): spot the missing signature ('alg: none') on the token and pick the rule that rejects unsigned tokens.",
+    step2: "In Tab 2 (Hands-On Tool): complete the Tab 2 verification step by hand to reveal your live Flag!",
+    keywords: ["JWT = Stamped Passport", "Reject alg: none", "Verify Signature"],
+    nodeA: "API Passport",
+    packet: "Check Stamp / Sig",
     nodeB: "API Gateway"
   },
   "cors-csp-hardener": {
-    learn: "How strict CORS origin allowlists and Content-Security-Policy (CSP) headers lock down cross-origin access and scripts.",
-    why: "Wildcard CORS with credentials lets untrusted websites silently read private data from a signed-in user's browser.",
-    step1: "In Tab 1 (Puzzle), select the hardened CORS and CSP header rules that block unauthorized origins and inline script injection.",
-    step2: "In Tab 2 (Hands-On Tool), complete the verification step by hand to receive your live flag.",
-    keywords: ["CORS Allowlist", "CSP Policy", "Browser Defense"],
-    nodeA: "External Site",
-    packet: "Origin Allowlist",
-    nodeB: "Protected API"
+    learn: "Think of CORS like the guest list at a private club: only trusted websites on your exact allowlist are allowed to read private API data from a logged-in user's browser!",
+    why: "Letting any random website read authenticated responses lets malicious tabs silently copy a user's private info.",
+    step1: "In Tab 1 (Puzzle): pick the strict allowlist policy instead of reflecting every unknown origin.",
+    step2: "In Tab 2 (Hands-On Tool): complete the Tab 2 verification step by hand to get your live Flag!",
+    keywords: ["CORS = Guest List", "Strict Allowlist", "Block Untrusted Sites"],
+    nodeA: "Other Website",
+    packet: "On Guest List?",
+    nodeB: "Private API"
   },
   "phishing-spotter": {
-    learn: "How to catch spoofed Reply-To addresses, lookalike domains, and fake urgency pressure in phishing emails.",
-    why: "Over 80% of real-world breaches start with a single convincing phishing email targeting an employee.",
-    step1: "In Tab 1 (Puzzle), inspect the email headers & link in Panel 1 to flag the spoofed domain, then pick the safe SOC response.",
-    step2: "In Tab 2 (Hands-On Tool), complete the verification command by hand to capture your live flag.",
-    keywords: ["Lookalike Domain", "Spoofed Reply-To", "SOC Quarantine"],
-    nodeA: "Fake Sender",
-    packet: "kratiuz-login.ru 🚨",
-    nodeB: "Email Quarantine"
+    learn: "Scammers send fake urgent emails using lookalike spellings (like 'kratiuz' instead of 'kratius') hoping you panic and click. Always inspect the real domain and never click suspicious links!",
+    why: "Over 80% of real-world cyber breaches start with a single convincing phishing email.",
+    step1: "In Tab 1 (Puzzle): click the fake lookalike domain or spoofed Reply-To line in the email, then choose 'Report & Quarantine'.",
+    step2: "In Tab 2 (Hands-On Tool): complete the verification check by hand to earn your live Flag!",
+    keywords: ["Lookalike Spelling", "Urgency Trap", "Report & Quarantine"],
+    nodeA: "Fake Email",
+    packet: "kratiuz.ru 🚨",
+    nodeB: "Quarantined!"
   },
   "packet-inspector": {
-    learn: "How network analysts read packet captures (like Wireshark) to spot unencrypted cleartext credentials on the wire.",
-    why: "Any login or API key sent over plain HTTP (port 80) can be sniffed instantly on shared Wi-Fi or compromised routers.",
-    step1: "In Tab 1 (Puzzle), click through the captured network frames in Panel 1 to spot the cleartext leak, then choose the TLS defense.",
-    step2: "In Tab 2 (Hands-On Tool), type the verification step by hand to earn your live flag.",
-    keywords: ["Wireshark Frames", "Cleartext Risk", "TLS 1.3 + HSTS"],
-    nodeA: "Wire Capture",
-    packet: "HTTP Cleartext 🚨",
-    nodeB: "TLS 1.3 Tunnel"
+    learn: "Plain HTTP (port 80) is like shouting your password across a crowded coffee shop—anyone nearby can hear it! HTTPS (TLS) whispers it through a locked tunnel so nobody on Wi-Fi can sniff it.",
+    why: "Network analysts inspect packet captures (like Wireshark) to catch unencrypted passwords leaking on the wire.",
+    step1: "In Tab 1 (Puzzle): click the unsafe cleartext HTTP frame in the packet list, then choose 'Enforce HTTPS (TLS 1.3) + HSTS'.",
+    step2: "In Tab 2 (Hands-On Tool): complete the Tab 2 verification step by hand to earn your live Flag!",
+    keywords: ["HTTP = Shouting", "HTTPS = Locked Tunnel", "Wireshark Audit"],
+    nodeA: "Wi-Fi Traffic",
+    packet: "Lock With HTTPS 🔒",
+    nodeB: "Encrypted Wire"
   },
   "firewall-builder": {
-    learn: "How to design least-privilege ingress firewall rules that keep HTTPS open while hiding databases and SSH from the public internet.",
-    why: "Exposing Postgres (5432) or SSH (22) to 0.0.0.0/0 invites nonstop automated brute-force attacks within minutes.",
-    step1: "In Tab 1 (Puzzle), lock down all 3 firewall ports in Panel 1 and deploy your hardened policy.",
-    step2: "In Tab 2 (Hands-On Tool), run the verification check by hand to reveal your live flag.",
-    keywords: ["Ingress Firewall", "0.0.0.0/0 Risk", "Bastion & Private Subnet"],
-    nodeA: "Public Internet",
+    learn: "A Firewall is the security guard at your building's doors: keep the front web door (Port 443) open for visitors, but lock the database room (5432) and admin door (22) to trusted staff only!",
+    why: "Leaving databases or SSH open to the whole internet (0.0.0.0/0) attracts nonstop automated bots within minutes.",
+    step1: "In Tab 1 (Puzzle): set Port 443 to Public, Port 5432 to Internal Subnet Only, and Port 22 to VPN/Bastion Only, then click Deploy!",
+    step2: "In Tab 2 (Hands-On Tool): run the verification check by hand to generate your live Flag!",
+    keywords: ["443 = Front Door", "5432 & 22 = Staff Only", "Firewall Guard"],
+    nodeA: "Internet Traffic",
     packet: "443 ✓ | 5432/22 🔒",
-    nodeB: "Hardened Server"
+    nodeB: "Protected Server"
   }
 };
 
-const LV_DURATION = 24; // 24 seconds (4 crisp 6-second scenes)
+const LV_DURATION = 36; // 36 seconds (4 relaxed 9-second slides — plus Prev/Next buttons!)
 let lvPlaying = false;
 let lvTime = 0;
 let lvLastTs = 0;
@@ -3586,20 +3586,20 @@ function getLessonGuideData(m) {
     toolName: isBurp ? "Burp Suite Repeater" : "Kali Linux Terminal",
     scenes: [
       {
-        pill: "Scene 1 / 4 • The Big Idea",
-        caption: `Class #${m.code} (${m.shortTitle}): ${base.learn}`
+        pill: "Slide 1 / 4 • Explained Simply",
+        caption: `💡 ${base.learn}`
       },
       {
-        pill: "Scene 2 / 4 • Tab 1 (Puzzle)",
-        caption: `Step 1: ${base.step1}`
+        pill: "Slide 2 / 4 • Step 1 (Tab 1 Puzzle)",
+        caption: `① ${base.step1}`
       },
       {
-        pill: `Scene 3 / 4 • Tab 2 (${isBurp ? "Burp Repeater" : "Kali CLI"})`,
-        caption: `Step 2: ${base.step2}`
+        pill: `Slide 3 / 4 • Step 2 (Tab 2 ${isBurp ? "Burp Repeater" : "Kali CLI"})`,
+        caption: `② ${base.step2}`
       },
       {
-        pill: "Scene 4 / 4 • Verify Flag & Level Up",
-        caption: `Step 3: Paste or type the live KSL-${m.code}-... flag into the bottom FLAG bar and click Verify Flag to earn +60 XP & unlock Class #${String(Math.min(500, m.num + 1)).padStart(3, "0")}!`
+        pill: "Slide 4 / 4 • Step 3 (Verify Flag)",
+        caption: `③ Copy or type the live KSL-${m.code}-... Flag into the bottom FLAG bar and tap Verify Flag to earn +60 XP & unlock Class #${String(Math.min(500, m.num + 1)).padStart(3, "0")}!`
       }
     ]
   };
@@ -3629,8 +3629,8 @@ function drawLessonVideoFrame(t) {
   const H = canvas.height;
   const m = getMission();
   const guide = getLessonGuideData(m);
-  const sceneIdx = Math.min(3, Math.floor(t / 6));
-  const localP = (t % 6) / 6; // 0..1 within current 6s scene
+  const sceneIdx = Math.min(3, Math.floor(t / 9));
+  const localP = (t % 9) / 9; // 0..1 within current 9s slide
 
   // Background gradient + subtle cyber grid
   const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -3968,7 +3968,18 @@ onEl("lg-start-btn", "click", closeLessonGuideModal);
 onEl("lv-big-play", "click", (e) => { e.stopPropagation(); playLessonVideo(); });
 onEl("lv-screen-wrap", "click", () => { if (lvPlaying) stopLessonVideo(true); else playLessonVideo(); });
 onEl("lv-play-btn", "click", () => { if (lvPlaying) stopLessonVideo(true); else playLessonVideo(); });
-onEl("lv-replay-btn", "click", () => { lvTime = 0; playLessonVideo(); });
+onEl("lv-prev-btn", "click", () => {
+  stopLessonVideo(false);
+  const curSlide = Math.min(3, Math.floor(lvTime / 9));
+  lvTime = Math.max(0, curSlide - 1) * 9 + 0.2;
+  drawLessonVideoFrame(lvTime);
+});
+onEl("lv-next-btn", "click", () => {
+  stopLessonVideo(false);
+  const curSlide = Math.min(3, Math.floor(lvTime / 9));
+  lvTime = Math.min(3, curSlide + 1) * 9 + 0.2;
+  drawLessonVideoFrame(lvTime);
+});
 onEl("lv-scrubber", "input", (e) => {
   lvTime = Number(e.target.value) / 10;
   drawLessonVideoFrame(lvTime);

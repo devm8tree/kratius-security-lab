@@ -1,4 +1,4 @@
-const CACHE_NAME = "kratius-lab-pwa-v29";
+const CACHE_NAME = "kratius-lab-pwa-v30";
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
