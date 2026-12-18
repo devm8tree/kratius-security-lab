@@ -1955,3 +1955,136 @@ body.season-independence .season-banner {
 .virtual-cursor {
   transition: left 1.45s cubic-bezier(0.22, 1, 0.36, 1), top 1.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease !important;
 }
+
+/* =========================================================================
+   BEGINNER-FRIENDLY 3-STEP GUIDED JOURNEY, NEXT-STEP CTA & WELCOME MODAL
+   ========================================================================= */
+.guided-journey-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.gj-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  background: rgba(16, 11, 38, 0.86);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+  color: var(--muted);
+  padding: 0.3rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.gj-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.22);
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.68rem;
+}
+.gj-step.active {
+  border-color: var(--cyan);
+  color: #ffffff;
+  background: rgba(56, 189, 248, 0.16);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
+}
+.gj-step.active .gj-num {
+  background: var(--cyan);
+  color: #020617;
+}
+.gj-step.done {
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+}
+.gj-step.done .gj-num {
+  background: var(--emerald);
+  color: #020617;
+}
+.gj-arrow {
+  color: rgba(165, 180, 252, 0.55);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.next-step-cta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.78rem;
+  border-radius: 11px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.2), rgba(56, 189, 248, 0.18));
+  border: 1.5px solid rgba(16, 185, 129, 0.65);
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: #ecfdf5;
+  flex-shrink: 0;
+  animation: ctaPulse 2.2s ease-in-out infinite;
+}
+@keyframes ctaPulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(16, 185, 129, 0.2); }
+  50% { box-shadow: 0 0 18px rgba(16, 185, 129, 0.42); }
+}
+
+.wg-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 0.8rem;
+}
+.wg-step-card {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  border-radius: 11px;
+  padding: 0.68rem 0.72rem;
+}
+.wg-badge {
+  display: inline-block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #020617;
+  background: linear-gradient(135deg, #38bdf8, #a855f7);
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  margin-bottom: 0.38rem;
+}
+.wg-step-card strong {
+  display: block;
+  font-size: 0.82rem;
+  color: #ffffff;
+  margin-bottom: 0.25rem;
+}
+.wg-step-card p {
+  font-size: 0.74rem;
+  line-height: 1.42;
+  color: var(--muted);
+}
+
+/* Visually highlight the 2 Primary Class Tabs so beginners spot them instantly */
+#tab-btn-sim,
+#tab-btn-terminal {
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .wg-steps-grid {
+    grid-template-columns: 1fr;
+  }
+  .gj-arrow {
+    display: none;
+  }
+  .gj-step {
+    font-size: 0.69rem;
+    padding: 0.26rem 0.5rem;
+  }
+}

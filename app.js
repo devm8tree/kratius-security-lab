@@ -775,6 +775,7 @@ function renderHUDHeader() {
   });
 
   renderLaptopWidget();
+  if (typeof updateGuidedJourneyUI === "function") updateGuidedJourneyUI(m, step, solved);
   if (typeof updatePathRecommendationChip === "function") updatePathRecommendationChip(m);
   if (typeof renderSkillsAndBadges === "function") renderSkillsAndBadges();
   if (typeof renderRoadmapGrid === "function") renderRoadmapGrid();
@@ -5322,9 +5323,125 @@ onEl("cert-verify-btn", "click", async () => {
   }
 });
 
+// 22. Beginner-Friendly 3-Step Guided Journey Bar, Next-Step CTA & First-Time Welcome Modal
+const WELCOME_SEEN_KEY = "kratius_welcome_seen_v29";
+
+function updateGuidedJourneyUI(m, step, solved) {
+  const s1 = document.getElementById("gj-step-1");
+  const s2 = document.getElementById("gj-step-2");
+  const s3 = document.getElementById("gj-step-3");
+  const ctaBar = document.getElementById("next-step-cta-bar");
+  const ctaTxt = document.getElementById("next-step-cta-text");
+  const ctaBtn = document.getElementById("next-step-cta-btn");
+  if (!s1 || !s2 || !s3) return;
+
+  const done1 = solved || step >= 2;
+  const done2 = solved || step >= 3;
+  const done3 = solved;
+
+  s1.className = `gj-step ${done1 ? "done" : "active"}`;
+  s2.className = `gj-step ${done2 ? "done" : done1 ? "active" : ""}`;
+  s3.className = `gj-step ${done3 ? "done" : done2 ? "active" : ""}`;
+
+  if (s2) {
+    const labelSpan = s2.querySelector("span:last-child");
+    if (labelSpan) labelSpan.textContent = m && m.toolKind === "burp" ? "2. Burp Repeater" : "2. Kali Terminal";
+  }
+
+  if (ctaBar && ctaTxt && ctaBtn) {
+    const activeTabPane = document.querySelector(".stage-pane.active");
+    const activeId = activeTabPane ? activeTabPane.id : "tab-sim";
+
+    if (!solved && step === 2 && activeId !== "tab-terminal") {
+      ctaBar.style.display = "flex";
+      ctaTxt.textContent = `✅ Step 1 Puzzle Done! Next: open Tab 2 (${m.toolKind === "burp" ? "Burp Repeater" : "Kali Terminal"}) to get your live Flag!`;
+      ctaBtn.textContent = m.toolKind === "burp" ? "Open Tab 2 (Burp) →" : "Open Tab 2 (Kali CLI) →";
+      ctaBtn.onclick = () => {
+        activateStageTab("terminal");
+        const target = m.toolKind === "burp" ? document.getElementById("burp-raw-input") : document.getElementById("term-input");
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+          target.focus();
+        }
+        ctaBar.style.display = "none";
+      };
+    } else if (!solved && step >= 3) {
+      ctaBar.style.display = "flex";
+      ctaTxt.textContent = "🎉 Awesome! You earned the live KSL-... Flag — enter it in the FLAG bar below and click Verify Flag!";
+      ctaBtn.textContent = "🚩 Jump to FLAG Bar →";
+      ctaBtn.onclick = () => {
+        const fi = document.getElementById("flag-input");
+        if (fi) {
+          fi.scrollIntoView({ behavior: "smooth", block: "center" });
+          fi.focus();
+          fi.classList.add("demo-focus-ring");
+          setTimeout(() => fi.classList.remove("demo-focus-ring"), 2400);
+        }
+      };
+    } else {
+      ctaBar.style.display = "none";
+    }
+  }
+}
+
+document.querySelectorAll(".gj-step").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const go = btn.dataset.go;
+    if (go === "sim") {
+      activateStageTab("sim");
+      document.getElementById("tab-sim")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else if (go === "terminal") {
+      activateStageTab("terminal");
+      const m = getMission();
+      const target = m.toolKind === "burp" ? document.getElementById("burp-raw-input") : document.getElementById("term-input");
+      if (target) { target.scrollIntoView({ behavior: "smooth", block: "center" }); target.focus(); }
+    } else if (go === "flag") {
+      const fi = document.getElementById("flag-input");
+      if (fi) {
+        fi.scrollIntoView({ behavior: "smooth", block: "center" });
+        fi.focus();
+        fi.classList.add("demo-focus-ring");
+        setTimeout(() => fi.classList.remove("demo-focus-ring"), 2200);
+      }
+    }
+  });
+});
+
+function openWelcomeGuideModal() {
+  document.getElementById("welcome-guide-modal")?.classList.add("show");
+}
+function closeWelcomeGuideModal() {
+  localStorage.setItem(WELCOME_SEEN_KEY, "1");
+  document.getElementById("welcome-guide-modal")?.classList.remove("show");
+}
+
+onEl("open-welcome-guide-btn", "click", openWelcomeGuideModal);
+onEl("close-welcome-guide-btn", "click", closeWelcomeGuideModal);
+onEl("wg-start-now-btn", "click", () => {
+  closeWelcomeGuideModal();
+  activateStageTab("sim");
+  const firstEl = document.querySelector("#tab-sim .pkt-row, #tab-sim .sim-box");
+  if (firstEl) {
+    firstEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    firstEl.classList.add("demo-focus-ring");
+    setTimeout(() => firstEl.classList.remove("demo-focus-ring"), 2600);
+  }
+});
+onEl("wg-run-demo-btn", "click", () => {
+  closeWelcomeGuideModal();
+  runHumanGuidedAssist(true);
+});
+
+function maybeShowFirstTimeWelcome() {
+  if (new URLSearchParams(window.location.search).get("admin") === "1") return;
+  if (!localStorage.getItem(WELCOME_SEEN_KEY) && getSolvedCount() === 0) {
+    setTimeout(openWelcomeGuideModal, 450);
+  }
+}
+
 attachAntiPasteToCommandInputs();
 applySeasonalTheme();
-boot();
+boot().then(maybeShowFirstTimeWelcome);
 checkSalahPrayerReminders();
 loadGlobalLeaderboard();
 renderCertificatesGallery();

@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="kratius-logo.jpg" type="image/jpeg" />
   <link rel="apple-touch-icon" href="kratius-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body>
   <div class="hud-grid" id="hud-root">
@@ -142,6 +142,9 @@
 
         <div class="topbar-right">
           <div class="topbar-action-btns">
+            <button id="open-welcome-guide-btn" class="ghost-btn" type="button" style="font-size:0.73rem; padding:0.36rem 0.62rem;" title="See how Kratius works in 3 easy steps">
+              ❓ How It Works
+            </button>
             <button id="speak-guide-btn" class="neon-btn secondary" type="button" title="Hear Ava Neural HD explain this class">
               🎙 Voice
             </button>
@@ -172,6 +175,30 @@
         <button id="open-lesson-guide-btn" type="button" class="lesson-guide-pill" title="Watch a simple 24s video &amp; read quick notes for this class">
           ▶ Video &amp; Notes
         </button>
+      </div>
+
+      <!-- CLEAR 3-STEP GUIDED JOURNEY BAR (SO BEGINNERS ALWAYS KNOW WHAT TO DO NEXT!) -->
+      <div id="guided-journey-bar" class="guided-journey-bar" aria-label="Class 3-Step Guide">
+        <button type="button" class="gj-step active" id="gj-step-1" data-go="sim">
+          <span class="gj-num">1</span>
+          <span>Solve Puzzle</span>
+        </button>
+        <span class="gj-arrow">→</span>
+        <button type="button" class="gj-step" id="gj-step-2" data-go="terminal">
+          <span class="gj-num">2</span>
+          <span>Run Tool (Tab 2)</span>
+        </button>
+        <span class="gj-arrow">→</span>
+        <button type="button" class="gj-step" id="gj-step-3" data-go="flag">
+          <span class="gj-num">3</span>
+          <span>Submit Flag Below</span>
+        </button>
+      </div>
+
+      <!-- DYNAMIC ONE-TAP NEXT-STEP CALL-TO-ACTION BANNER -->
+      <div id="next-step-cta-bar" class="next-step-cta-bar" style="display:none;">
+        <span id="next-step-cta-text">✅ Step 1 Complete! Ready for Tab 2?</span>
+        <button type="button" id="next-step-cta-btn" class="neon-btn emerald">Open Tab 2 →</button>
       </div>
 
       <!-- WORKBENCH TABS -->
@@ -722,6 +749,53 @@
   <!-- SUBTLE SEASONAL AMBIENT FX LAYER (SNOW / NEW YEAR SPARKLES) -->
   <div id="season-fx-layer" aria-hidden="true"></div>
 
+  <!-- WELCOMING FIRST-TIME 3-STEP START-HERE GUIDE MODAL -->
+  <div id="welcome-guide-modal" class="celebration-modal" aria-live="polite">
+    <div class="celebration-card lesson-guide-card" style="max-width:600px;">
+      <div class="lg-header">
+        <div style="display:flex; align-items:center; gap:0.7rem;">
+          <img src="kratius-logo.jpg" alt="Kratius Security Lab" class="kratius-brand-logo" />
+          <div>
+            <span class="cyber-chip">👋 Welcome to Kratius Security Lab</span>
+            <h3 style="margin-top:0.2rem;">How to Play in 3 Super-Simple Steps</h3>
+          </div>
+        </div>
+        <button type="button" id="close-welcome-guide-btn" class="ghost-btn">✕</button>
+      </div>
+
+      <p style="font-size:0.83rem; color:var(--muted); margin-bottom:0.8rem; line-height:1.45;">
+        New to cybersecurity? You're in the right place! Every class takes <strong>2–3 minutes</strong> and follows the exact same 3 easy steps:
+      </p>
+
+      <div class="wg-steps-grid">
+        <div class="wg-step-card">
+          <div class="wg-badge">STEP 1</div>
+          <strong>🧩 Solve the Puzzle</strong>
+          <p>In <b>Tab 1 (Puzzle)</b>, click the clues and pick the right answer to understand how the security concept works.</p>
+        </div>
+        <div class="wg-step-card">
+          <div class="wg-badge">STEP 2</div>
+          <strong>💻 Run the Tool</strong>
+          <p>Switch to <b>Tab 2 (Hands-On Tool)</b> and type the short command (or send the packet) to earn your live secret <code>KSL-...</code> Flag.</p>
+        </div>
+        <div class="wg-step-card">
+          <div class="wg-badge">STEP 3</div>
+          <strong>🚩 Submit Flag &amp; Level Up</strong>
+          <p>Type or paste your Flag into the bottom <b>FLAG</b> box and click <b>Verify Flag</b> to earn <b>+60 XP</b> &amp; unlock the next class!</p>
+        </div>
+      </div>
+
+      <div style="background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.3); border-radius:10px; padding:0.55rem 0.75rem; font-size:0.77rem; color:#e0f2fe; margin-bottom:0.85rem;">
+        💡 <strong>Stuck on any class?</strong> Tap <b>▶ Video &amp; Notes</b> in the top bar for a quick visual guide, or ask the <b>Kratius AI Mentor</b> anytime!
+      </div>
+
+      <div style="display:flex; gap:0.55rem; flex-wrap:wrap;">
+        <button type="button" id="wg-run-demo-btn" class="neon-btn emerald" style="flex:1; min-width:210px; padding:0.62rem;">🎬 Watch Auto-Demo Show Me Class #1</button>
+        <button type="button" id="wg-start-now-btn" class="neon-btn secondary" style="flex:1; min-width:170px; padding:0.62rem;">🚀 Start Class #001 Myself</button>
+      </div>
+    </div>
+  </div>
+
   <!-- CERTIFICATE HIGH-RES IMAGE PREVIEW & PHONE SAVE MODAL -->
   <div id="cert-view-modal" class="celebration-modal" aria-live="polite">
     <div class="celebration-card lesson-guide-card" style="max-width:740px;">
@@ -1012,7 +1086,7 @@
     </div>
   </div>
 
-  <script src="curriculum.js?v=28"></script>
-  <script src="app.js?v=28"></script>
+  <script src="curriculum.js?v=29"></script>
+  <script src="app.js?v=29"></script>
 </body>
 </html>
